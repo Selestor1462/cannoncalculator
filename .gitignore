@@ -36,3 +36,4 @@ __pycache__/
 scratch/
 src_decompiled/
 *.litematic
+!src/main/resources/return_cannon/**/*.litematic

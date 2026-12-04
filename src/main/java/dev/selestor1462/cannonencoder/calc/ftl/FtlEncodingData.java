@@ -149,7 +149,7 @@ public record FtlEncodingData(
             rev(binary(this.cyan,       new int[]{4, 4, 2, 1})),
             rev(binary(this.lightBlue,  new int[]{4, 2, 1})),
             rev(binary(this.lime,       new int[]{11, 11, 8, 4, 2, 1})),
-            rev(binary(this.yellow,     new int[]{8, 4, 2, 1})),
+            binary(this.yellow,         new int[]{8, 4, 2, 1}),
             rev(binary(this.orange,     new int[]{11, 11, 8, 4, 2, 1})),
             rev(binary(this.red,        new int[]{4, 2, 1})),
             rev(binary(this.pink,       new int[]{4, 4, 2, 1})),
