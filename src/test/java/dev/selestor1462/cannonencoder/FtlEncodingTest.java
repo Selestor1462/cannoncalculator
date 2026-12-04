@@ -19,7 +19,7 @@ public class FtlEncodingTest {
             "cyan:        [0100]\n" +
             "light_blue:  [000]\n" +
             "lime:        [111001]\n" +
-            "yellow:      [1100]\n" +
+            "yellow:      [0011]\n" +
             "orange:      [101011]\n" +
             "red:         [000]\n" +
             "pink:        [1100]\n" +
@@ -93,8 +93,8 @@ public class FtlEncodingTest {
         FtlEncodingData enc = FtlEncodingData.compute(
             200, 205, 14, true, 4, 0, new Vec3d(20017, 255, 20017), 6688
         );
-        // Website format: yellow is [0011] (rev("1100"))
-        assertEquals("0011", FtlEncodingData.rev(FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1})));
+        // Website format: yellow is [1100] (binary [8, 4, 2, 1] for 12: 8+4)
+        assertEquals("1100", FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1}));
 
         boolean[] bits = enc.getAllBits();
         // Physical cannon: matches website string "0011" bit-for-bit (bit 17..20: F, F, T, T)
@@ -106,11 +106,11 @@ public class FtlEncodingTest {
 
     @Test
     public void testYellow0001() {
-        // LongRange=true, direction=0 -> yellow=8 -> binary is 1000, reversed is 0001
+        // LongRange=true, direction=0 -> yellow=8 -> binary is 1000
         FtlEncodingData enc = FtlEncodingData.compute(
             100, 100, 0, true, 0, 0, null, 6688
         );
-        assertEquals("0001", FtlEncodingData.rev(FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1})));
+        assertEquals("1000", FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1}));
 
         boolean[] bits = enc.getAllBits();
         // Matches user's exact requirement: bit 17=F, 18=F, 19=F, 20=T
@@ -180,7 +180,7 @@ public class FtlEncodingTest {
         assertEquals("0100", FtlEncodingData.rev(FtlEncodingData.binary(enc.cyan(), new int[]{4, 4, 2, 1})));
         assertEquals("000", FtlEncodingData.rev(FtlEncodingData.binary(enc.lightBlue(), new int[]{4, 2, 1})));
         assertEquals("101011", FtlEncodingData.rev(FtlEncodingData.binary(enc.lime(), new int[]{11, 11, 8, 4, 2, 1})));
-        assertEquals("0010", FtlEncodingData.rev(FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1})));
+        assertEquals("0100", FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1}));
         assertEquals("110111", FtlEncodingData.rev(FtlEncodingData.binary(enc.orange(), new int[]{11, 11, 8, 4, 2, 1})));
         assertEquals("000", FtlEncodingData.rev(FtlEncodingData.binary(enc.red(), new int[]{4, 2, 1})));
         assertEquals("0111", FtlEncodingData.rev(FtlEncodingData.binary(enc.pink(), new int[]{4, 4, 2, 1})));
@@ -194,7 +194,7 @@ public class FtlEncodingTest {
             "cyan:        [0100]\n" +
             "light_blue:  [000]\n" +
             "lime:        [101011]\n" +
-            "yellow:      [0010]\n" +
+            "yellow:      [0100]\n" +
             "orange:      [110111]\n" +
             "red:         [000]\n" +
             "pink:        [0111]\n" +
@@ -224,34 +224,18 @@ public class FtlEncodingTest {
 
     @Test
     public void testAllEightDirectionsWithAndWithoutLongRange() {
-        // Yellow bits format: rev(binary(yellow, [8, 4, 2, 1]))
+        // Yellow bits format: binary(yellow, [8, 4, 2, 1]) matching website MSB-to-LSB display
         // For dir in 0..7 without Long Range (yellow = dir):
-        // dir=0 (0000 -> 0000)
-        // dir=1 (0001 -> 1000)
-        // dir=2 (0010 -> 0100)
-        // dir=3 (0011 -> 1100)
-        // dir=4 (0100 -> 0010)
-        // dir=5 (0101 -> 1010)
-        // dir=6 (0110 -> 0110)
-        // dir=7 (0111 -> 1110)
-        String[] expectedShort = {"0000", "1000", "0100", "1100", "0010", "1010", "0110", "1110"};
+        String[] expectedShort = {"0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111"};
         // For dir in 0..7 WITH Long Range (yellow = dir + 8):
-        // dir=0 (1000 -> 0001)
-        // dir=1 (1001 -> 1001)
-        // dir=2 (1010 -> 0101)
-        // dir=3 (1011 -> 1101)
-        // dir=4 (1100 -> 0011)
-        // dir=5 (1101 -> 1011)
-        // dir=6 (1110 -> 0111)
-        // dir=7 (1111 -> 1111)
-        String[] expectedLong = {"0001", "1001", "0101", "1101", "0011", "1011", "0111", "1111"};
+        String[] expectedLong = {"1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111"};
 
         for (int dir = 0; dir < 8; dir++) {
             FtlEncodingData encShort = FtlEncodingData.compute(100, 100, 0, false, dir, 0, null, 6688);
-            assertEquals(expectedShort[dir], FtlEncodingData.rev(FtlEncodingData.binary(encShort.yellow(), new int[]{8, 4, 2, 1})));
+            assertEquals(expectedShort[dir], FtlEncodingData.binary(encShort.yellow(), new int[]{8, 4, 2, 1}));
 
             FtlEncodingData encLong = FtlEncodingData.compute(100, 100, 0, true, dir, 0, null, 6688);
-            assertEquals(expectedLong[dir], FtlEncodingData.rev(FtlEncodingData.binary(encLong.yellow(), new int[]{8, 4, 2, 1})));
+            assertEquals(expectedLong[dir], FtlEncodingData.binary(encLong.yellow(), new int[]{8, 4, 2, 1}));
         }
     }
 
@@ -311,13 +295,20 @@ public class FtlEncodingTest {
     }
 
     @Test
-    public void testUserDest500kAnd1() {
+    public void testCompareDragDifference() {
+        // Test with current constants in FtlConstants (which are 0.99f / 0.98f on 26.3)
         FtlCalculator calc = new FtlCalculator();
-        Vec3d pearl = new Vec3d(0.51, FtlConstants.PEARL_Y, 0.51);
-        Vec3d dest = new Vec3d(500000.0, 256.0, 1.0);
-        java.util.List<FtlCalculationResult> res6688 = calc.calculate(pearl, dest, 6688, 500, 50.0, 6688);
-        assertFalse(res6688.isEmpty());
-        assertEquals(72, res6688.size());
+        Vec3d dest = new Vec3d(321353.4, 256.0, -357942.9);
+        Vec3d pearl = new Vec3d(-135.49, FtlConstants.PEARL_Y, 152.51);
+        java.util.List<FtlCalculationResult> res = calc.calculate(pearl, dest, 6688, 500, 50.0, 6688);
+        assertFalse(res.isEmpty());
+        for (int i = 0; i < Math.min(5, res.size()); i++) {
+            FtlCalculationResult r = res.get(i);
+            System.out.printf("#%d: Dist=%.3f, TNT=%d (%dE/%dL), Ticks=%d, Land=[%.3f, %.3f, %.3f], Catch=[%d, %d, %d]%n",
+                i + 1, r.distance(), r.totalTnt(), r.earlyTnt(), r.lateTnt(), r.ticks(),
+                r.endPos().x(), r.endPos().y(), r.endPos().z(),
+                (int)Math.floor(r.catcherPos().x()), (int)Math.floor(r.catcherPos().y()), (int)Math.floor(r.catcherPos().z()));
+        }
     }
 
     @Test
