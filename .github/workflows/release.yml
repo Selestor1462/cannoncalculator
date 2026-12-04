@@ -96,14 +96,5 @@ jobs:
             - **1.21.11**: `cannoncalculator-1.2.0+1.21.11.jar` (Fabric Loader 0.19.5+, Java 21/25)
             - **1.21.10**: `cannoncalculator-1.2.0+1.21.10.jar` (Fabric Loader 0.19.5+, Java 21/25)
             - **1.21**: `cannoncalculator-1.2.0+1.21.jar` (Fabric Loader 0.16.0+, Java 21)
-
-            ### Main Features
-            - **Command**: `/cannon` (or `/cannon gui`) to open the calculator interface.
-            - **Return Cannon**: `/cannon generator` (or button in GUI) to calculate and assemble return cannons.
-            - **Integrated EasyPlace**: Auto-places ghost outlines from inventory with accurate observer/rail rotations.
-            - **Sub-Block FTL Targeting**: Center-of-block targeting (`X.5`, `Z.5`) and adaptive catcher positioning.
-            - **Pig Cannon Support**: Four-stage acceleration timings, landing prediction, and Twisting Vines terrain placement.
-            - **Sequential Rails Mode**: Step-by-step ghost rail rendering.
-            - **In-World Status HUD**: Real-time action-bar overlay.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
