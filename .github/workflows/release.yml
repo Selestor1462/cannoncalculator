@@ -6,11 +6,11 @@ on:
       tag_name:
         description: 'Release Tag'
         required: true
-        default: 'v1.1.0'
+        default: 'v1.2.0'
       release_name:
         description: 'Release Name'
         required: true
-        default: 'Cannon Calculator 1.1.0'
+        default: 'Cannon Calculator 1.2.0'
       prerelease:
         description: 'Mark as pre-release'
         required: false
@@ -49,7 +49,7 @@ jobs:
           mkdir -p artifacts
           MOD_JAR=$(find build/libs -name "cannoncalculator-*.jar" ! -name "*-sources.jar" ! -name "*-dev.jar" | head -n 1)
           if [ -n "$MOD_JAR" ] && [ -f "$MOD_JAR" ]; then
-            cp "$MOD_JAR" "artifacts/cannoncalculator-1.1.0+${{ matrix.branch }}.jar"
+            cp "$MOD_JAR" "artifacts/cannoncalculator-1.2.0+${{ matrix.branch }}.jar"
           fi
           ls -la artifacts/
 
@@ -84,19 +84,18 @@ jobs:
           prerelease: ${{ inputs.prerelease }}
           files: release_assets/*.jar
           body: |
-            ## Cannon Calculator 1.1.0
+            ## Cannon Calculator 1.2.0
 
-            - Hotfix: item duplication in singleplayer
-            - Moved return cannon generator from [Schematic Tiling](https://github.com/Selestor1462/Schematic-Tiling-javafied)
-            - Fix extra block placement when out of items in EasyPlace
-            - Add Russian translation
+            - bugfix: remove resources from gitignore
+            - new feature: added sorting of the list by ticks, tnt or destination
+            - bugfix: fixed a bit of colour confusion
 
             ### Downloads & Supported Minecraft Versions
-            - **26.3**: `cannoncalculator-1.1.0+26.3.jar` (Fabric Loader 0.20.1+, Java 25)
-            - **26.2**: `cannoncalculator-1.1.0+26.2.jar` (Fabric Loader 0.20.1+, Java 25)
-            - **1.21.11**: `cannoncalculator-1.1.0+1.21.11.jar` (Fabric Loader 0.19.5+, Java 21/25)
-            - **1.21.10**: `cannoncalculator-1.1.0+1.21.10.jar` (Fabric Loader 0.19.5+, Java 21/25)
-            - **1.21**: `cannoncalculator-1.1.0+1.21.jar` (Fabric Loader 0.16.0+, Java 21)
+            - **26.3**: `cannoncalculator-1.2.0+26.3.jar` (Fabric Loader 0.20.1+, Java 25)
+            - **26.2**: `cannoncalculator-1.2.0+26.2.jar` (Fabric Loader 0.20.1+, Java 25)
+            - **1.21.11**: `cannoncalculator-1.2.0+1.21.11.jar` (Fabric Loader 0.19.5+, Java 21/25)
+            - **1.21.10**: `cannoncalculator-1.2.0+1.21.10.jar` (Fabric Loader 0.19.5+, Java 21/25)
+            - **1.21**: `cannoncalculator-1.2.0+1.21.jar` (Fabric Loader 0.16.0+, Java 21)
 
             ### Main Features
             - **Command**: `/cannon` (or `/cannon gui`) to open the calculator interface.

@@ -1551,14 +1551,14 @@ public final class PigCannonScreen extends Screen {
 
                 String purStr = "§5pur: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.purple(), new int[]{4, 2, 1}));
                 String bluStr = "§9blu: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.blue(), new int[]{2, 1}));
-                String cyaStr = "§bcya: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.cyan(), new int[]{4, 4, 2, 1}));
-                String ltbStr = "§3ltb: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.lightBlue(), new int[]{4, 2, 1}));
+                String cyaStr = "§3cya: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.cyan(), new int[]{4, 4, 2, 1}));
+                String ltbStr = "§bltb: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.lightBlue(), new int[]{4, 2, 1}));
                 String limStr = "§alim: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.lime(), new int[]{11, 11, 8, 4, 2, 1}));
-                String yelStr = "§eyel: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1}));
+                String yelStr = "§eyel: §f" + FtlEncodingData.binary(enc.yellow(), new int[]{8, 4, 2, 1});
                 String oraStr = "§6ora: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.orange(), new int[]{11, 11, 8, 4, 2, 1}));
                 String redStr = "§cred: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.red(), new int[]{4, 2, 1}));
                 String pnkStr = "§dpnk: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.pink(), new int[]{4, 4, 2, 1}));
-                String magStr = "§5mag: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.magenta(), new int[]{2, 1}));
+                String magStr = "§dmag: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.magenta(), new int[]{2, 1}));
                 String pu2Str = "§5pu2: §f" + FtlEncodingData.rev(FtlEncodingData.binary(enc.purple2(), new int[]{2, 1}));
                 String blockStr = (enc.blocker() != null) ? String.format("[%d %d %d]", (int) Math.floor(enc.blocker().x()), (int) Math.floor(enc.blocker().y()), (int) Math.floor(enc.blocker().z())) : "none";
                 String blkStr = "§7blk: §f" + blockStr;
