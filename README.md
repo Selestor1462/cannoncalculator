@@ -48,7 +48,8 @@ Integrated **EasyPlace** allows placing blocks directly from inventory onto ghos
 | `/cannon mode <pig\|ftl>` | Switches cannon mode between Pig Cannon and FTL Pearl Cannon |
 | `/cannon catcher` | Prints active catcher coordinates and distance |
 | `/cannon anchor auto` | Auto-detects nearby cannon anchor structure |
-| `/cannon anchor set <x> <z>` | Manually sets cannon anchor coordinates |
+| `/cannon anchor set <x> <y> <z>` | Manually sets an exact anchor |
+| `/cannon anchor set <x> <z>` | Manually sets an anchor at your current Y |
 | `/cannon anchor set here` | Sets cannon anchor to your current coordinates |
 
 ---

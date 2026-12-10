@@ -14,7 +14,4 @@ public record AnchorState(BlockPos pos, String dimensionId, String templateId, B
         this(pos, dimensionId, templateId, null);
     }
 
-    public AnchorState withPanelPos(BlockPos newPanelPos) {
-        return new AnchorState(this.pos, this.dimensionId, this.templateId, newPanelPos);
-    }
 }

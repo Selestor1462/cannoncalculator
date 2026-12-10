@@ -6,11 +6,11 @@ on:
       tag_name:
         description: 'Release Tag'
         required: true
-        default: 'v1.2.0'
+        default: 'v1.3.0'
       release_name:
         description: 'Release Name'
         required: true
-        default: 'Cannon Calculator 1.2.0'
+        default: 'Cannon Calculator 1.3.0'
       prerelease:
         description: 'Mark as pre-release'
         required: false
@@ -45,13 +45,13 @@ jobs:
         run: ./gradlew build --no-daemon
 
       - name: Prepare release artifacts
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
         run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          VERSION="${RELEASE_TAG#v}"
           mkdir -p artifacts
-          MOD_JAR=$(find build/libs -name "cannoncalculator-*.jar" ! -name "*-sources.jar" ! -name "*-dev.jar" | head -n 1)
-          if [ -n "$MOD_JAR" ] && [ -f "$MOD_JAR" ]; then
-            cp "$MOD_JAR" "artifacts/cannoncalculator-1.2.0+${{ matrix.branch }}.jar"
-          fi
-          ls -la artifacts/
+          cp "build/libs/cannoncalculator-$VERSION.jar" "artifacts/cannoncalculator-$VERSION-fabric-${{ matrix.branch }}.jar"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -66,6 +66,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Read release notes
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { matching = 1; next }
+            matching && /^## / { exit }
+            matching { print }
+          ' CHANGELOG.md > release-notes.md
+          grep -q '^### Features$' release-notes.md
+          grep -q '^### Bugfixes$' release-notes.md
+
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -79,22 +94,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag_name }}
+          target_commitish: ${{ github.sha }}
           name: ${{ inputs.release_name }}
           draft: false
           prerelease: ${{ inputs.prerelease }}
           files: release_assets/*.jar
-          body: |
-            ## Cannon Calculator 1.2.0
-
-            - bugfix: remove resources from gitignore
-            - new feature: added sorting of the list by ticks, tnt or destination
-            - bugfix: fixed a bit of colour confusion
-
-            ### Downloads & Supported Minecraft Versions
-            - **26.3**: `cannoncalculator-1.2.0+26.3.jar` (Fabric Loader 0.20.1+, Java 25)
-            - **26.2**: `cannoncalculator-1.2.0+26.2.jar` (Fabric Loader 0.20.1+, Java 25)
-            - **1.21.11**: `cannoncalculator-1.2.0+1.21.11.jar` (Fabric Loader 0.19.5+, Java 21/25)
-            - **1.21.10**: `cannoncalculator-1.2.0+1.21.10.jar` (Fabric Loader 0.19.5+, Java 21/25)
-            - **1.21**: `cannoncalculator-1.2.0+1.21.jar` (Fabric Loader 0.16.0+, Java 21)
+          body_path: release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

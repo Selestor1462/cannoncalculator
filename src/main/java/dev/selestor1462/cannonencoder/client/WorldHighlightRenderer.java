@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.selestor1462.cannonencoder.calc.CalculationResult;
 import dev.selestor1462.cannonencoder.calc.ftl.FtlCalculationResult;
 import dev.selestor1462.cannonencoder.state.AnchorState;
+import dev.selestor1462.cannonencoder.state.ClientStateStore;
 import dev.selestor1462.cannonencoder.state.SessionState;
 import dev.selestor1462.cannonencoder.template.HighlightPlan;
 import dev.selestor1462.cannonencoder.template.HighlightType;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -22,9 +24,15 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TintedGlassBlock;
+import net.minecraft.world.level.block.WoolCarpetBlock;
 import net.minecraft.world.level.block.ObserverBlock;
 import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
@@ -59,7 +67,7 @@ public final class WorldHighlightRenderer {
             if (state.is(Blocks.TWISTING_VINES) || state.is(Blocks.TWISTING_VINES_PLANT)) {
                 return p.below().getY();
             }
-            if (!state.isAir() && !state.canBeReplaced() && !state.is(Blocks.GRAY_CARPET)) {
+            if (!state.isAir() && !state.canBeReplaced() && !isColoredCarpet(state.getBlock())) {
                 return p.getY();
             }
             p = p.below();
@@ -85,6 +93,12 @@ public final class WorldHighlightRenderer {
             }
         }
         return hb.pos();
+    }
+
+    public static double ghostHitDistanceSquared(HighlightType type, BlockPos pos, Vec3 eye, Vec3 end) {
+        double height = type == HighlightType.RAIL || type == HighlightType.GRAY_CARPET ? 0.18 : 1.0;
+        AABB box = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + height, pos.getZ() + 1);
+        return box.clip(eye, end).map(eye::distanceToSqr).orElse(Double.POSITIVE_INFINITY);
     }
 
     public static boolean isRightBlockWrongState(HighlightedBlock hb, BlockState state) {
@@ -143,19 +157,13 @@ public final class WorldHighlightRenderer {
                     }
                     yield true;
                 }
-                case GLASS -> state.is(Blocks.BLACK_STAINED_GLASS)
-                    || state.is(Blocks.GLASS)
-                    || state.getBlock() instanceof StainedGlassBlock
-                    || state.is(Blocks.TINTED_GLASS)
-                    || state.is(Blocks.OBSERVER)
-                    || state.is(Blocks.NOTE_BLOCK)
-                    || state.isSolid();
-                case STAINED_GLASS -> state.getBlock() instanceof StainedGlassBlock;
-                case CATCHER_BLOCK -> state.is(Blocks.RED_STAINED_GLASS) || state.is(Blocks.HONEY_BLOCK) || state.is(Blocks.SLIME_BLOCK) || !state.isAir();
+                case GLASS -> isFullGlass(state.getBlock()) || state.is(Blocks.OBSERVER) || state.is(Blocks.NOTE_BLOCK);
+                case STAINED_GLASS -> isFullGlass(state.getBlock());
+                case CATCHER_BLOCK -> isCatcherBlock(state);
                 case SELECTED_LAMP -> false;
                 case LANDING_BLOCK -> state.is(Blocks.POWDER_SNOW);
                 case TWISTING_VINES -> state.is(Blocks.TWISTING_VINES) || state.is(Blocks.TWISTING_VINES_PLANT);
-                case GRAY_CARPET -> state.is(Blocks.GRAY_CARPET) || state.is(Blocks.LIGHT_GRAY_CARPET);
+                case GRAY_CARPET -> isColoredCarpet(state.getBlock());
             };
         } catch (Throwable t) {
             return false;
@@ -198,6 +206,42 @@ public final class WorldHighlightRenderer {
                 return belowState.isAir() || belowState.canBeReplaced();
             }
         } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    public static boolean isFullGlass(Block block) {
+        return block == Blocks.GLASS || block instanceof StainedGlassBlock || block instanceof TintedGlassBlock;
+    }
+
+    public static boolean isCatcherBlock(BlockState state) {
+        return state.is(Blocks.HONEY_BLOCK) || state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    public static boolean isColoredCarpet(Block block) {
+        return block instanceof WoolCarpetBlock;
+    }
+
+    public static boolean isWaitingForStepSupport(Level level, HighlightedBlock hb, List<HighlightedBlock> allBlocks) {
+        if (hb.type() == HighlightType.RAIL) {
+            BlockPos below = hb.pos().below();
+            BlockState support = level.getBlockState(below);
+            if (support.isAir() || support.canBeReplaced()) return true;
+            for (HighlightedBlock other : allBlocks) {
+                if (resolveEffectivePos(level, other).equals(below) && !isBlockSatisfied(level, other)) return true;
+            }
+        }
+        return hb.type() == HighlightType.OBSERVER
+            && isWaitingForNoteBlock(hb, allBlocks, level.getBlockState(hb.pos().below()));
+    }
+
+    static boolean isWaitingForNoteBlock(HighlightedBlock hb, List<HighlightedBlock> allBlocks, BlockState belowState) {
+        if (hb.type() != HighlightType.OBSERVER || belowState.is(Blocks.NOTE_BLOCK)) return false;
+        BlockPos below = hb.pos().below();
+        for (HighlightedBlock other : allBlocks) {
+            if (other.type() == HighlightType.NOTE_BLOCK && other.pos().equals(below)) {
+                return true;
+            }
         }
         return false;
     }
@@ -278,7 +322,7 @@ public final class WorldHighlightRenderer {
                 if (isBlockSatisfied(client.level, hb)) {
                     continue;
                 }
-                if (highlightManager != null && highlightManager.isSequentialRails() && isRailSupportingBlockMissing(client.level, hb, blocks)) {
+                if (highlightManager != null && highlightManager.isSequentialRails() && isWaitingForStepSupport(client.level, hb, blocks)) {
                     continue;
                 }
                 // Do not display ghost model if an occupied non-replaceable wrong block is present until it is removed
@@ -316,9 +360,9 @@ public final class WorldHighlightRenderer {
         MODEL_CONSUMERS.endBatch();
     }
 
-    public static void render(WorldRenderContext context, HighlightManager highlightManager) {
+    public static void render(WorldRenderContext context, HighlightManager highlightManager, ClientStateStore stateStore) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null || highlightManager == null || !highlightManager.isVisible()) {
+        if (client == null || highlightManager == null) {
             return;
         }
 
@@ -328,7 +372,8 @@ public final class WorldHighlightRenderer {
         }
 
         List<HighlightedBlock> blocks = highlightManager.visibleHighlights(sessionContext.get());
-        if (blocks.isEmpty()) {
+        BlockPos anchorPos = anchorMarkerPosition(stateStore.findSavedSession(sessionContext.get().environmentKey()), sessionContext.get());
+        if (blocks.isEmpty() && anchorPos == null) {
             return;
         }
 
@@ -344,13 +389,26 @@ public final class WorldHighlightRenderer {
         VertexConsumer lines = consumers.getBuffer(RenderTypes.lines());
         VertexConsumer quads = consumers.getBuffer(RenderTypes.debugQuads());
 
+        if (anchorPos != null && anchorPos.distToCenterSqr(cam) <= AnchorMarkerStyle.RANGE_SQUARED
+            && client.level.hasChunkAt(anchorPos)) {
+            try (Gizmos.TemporaryCollection ignored = client.levelRenderer.collectPerFrameGizmos()) {
+                Vec3 base = Vec3.atBottomCenterOf(anchorPos);
+                Vec3 arrow = base.add(0, AnchorMarkerStyle.ARROW_TOP, 0);
+                Gizmos.arrow(arrow, arrow.add(0, -AnchorMarkerStyle.ARROW_LENGTH, 0),
+                    AnchorMarkerStyle.ARROW_COLOR, AnchorMarkerStyle.ARROW_WIDTH).setAlwaysOnTop();
+                Gizmos.billboardText(I18n.get(AnchorMarkerStyle.LABEL_KEY), base.add(0, AnchorMarkerStyle.LABEL_HEIGHT, 0),
+                    TextGizmo.Style.forColorAndCentered(AnchorMarkerStyle.LABEL_COLOR)
+                        .withScale(AnchorMarkerStyle.LABEL_SCALE)).setAlwaysOnTop();
+            }
+        }
+
         for (HighlightedBlock hb : blocks) {
             try {
                 BlockPos pos = resolveEffectivePos(client.level, hb);
                 if (isBlockSatisfied(client.level, hb)) {
                     continue;
                 }
-                if (highlightManager != null && highlightManager.isSequentialRails() && isRailSupportingBlockMissing(client.level, hb, blocks)) {
+                if (highlightManager != null && highlightManager.isSequentialRails() && isWaitingForStepSupport(client.level, hb, blocks)) {
                     continue;
                 }
                 if (pos.distToCenterSqr(cam) > FILL_CULL_DIST_SQ) {
@@ -361,7 +419,7 @@ public final class WorldHighlightRenderer {
                 boolean isOccupiedByWrongBlock = client.level != null && !client.level.getBlockState(pos).isAir();
 
                 // If an incorrect block or wrong state (orientation/direction) is occupying this slot
-                if (isOccupiedByWrongBlock && type != HighlightType.CATCHER_BLOCK && type != HighlightType.SELECTED_LAMP && type != HighlightType.LANDING_BLOCK && type != HighlightType.TWISTING_VINES && type != HighlightType.GRAY_CARPET) {
+                if (isOccupiedByWrongBlock && type != HighlightType.SELECTED_LAMP && type != HighlightType.LANDING_BLOCK && type != HighlightType.TWISTING_VINES) {
                     BlockState currentState = client.level.getBlockState(pos);
                     boolean isFlat = (type == HighlightType.RAIL || type == HighlightType.GRAY_CARPET);
                     if (isRightBlockWrongState(hb, currentState)) {
@@ -502,7 +560,13 @@ public final class WorldHighlightRenderer {
             }
         }
 
-        renderExtraBlocks(client.level, highlightManager, cam, pulse, poseStack, lines, quads);
+        if (!blocks.isEmpty()) renderExtraBlocks(client.level, highlightManager, cam, pulse, poseStack, lines, quads);
+    }
+
+    static BlockPos anchorMarkerPosition(SessionState state, ClientSessionContext context) {
+        if (state == null) return null;
+        AnchorState anchor = state.effectiveAnchor(state.cannonMode());
+        return anchor != null && anchor.dimensionId().equals(context.dimensionId()) ? anchor.pos() : null;
     }
 
     private static void renderExtraBlocks(Level level, HighlightManager highlightManager, Vec3 cam, float pulse, PoseStack poseStack, VertexConsumer lines, VertexConsumer quads) {
@@ -533,8 +597,8 @@ public final class WorldHighlightRenderer {
                 int clampedCol = Math.max(0, Math.min(8, columnIdx));
                 int baseRelX = 0;
                 int baseRelZ = -49;
-                BlockPos baseAnchor = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.resolveBaseAnchor(anchor.pos());
-                int cannonBaseRailY = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.resolveCannonBaseY(anchor.pos());
+                BlockPos baseAnchor = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.resolveBaseAnchor(anchor.pos(), anchor.panelPos());
+                int cannonBaseRailY = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.resolveCannonBaseY(anchor.pos(), anchor.panelPos());
                 int levelBaseRailY = cannonBaseRailY + clampedLevel * 4;
                 int rotationSteps = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.getRotationSteps(anchor.templateId());
                 dev.selestor1462.cannonencoder.calc.ftl.FtlEncodingData enc = calc.encodingData();
@@ -581,7 +645,7 @@ public final class WorldHighlightRenderer {
                 int columnIdx = plan.column();
                 int clampedCol = Math.max(0, Math.min(8, columnIdx));
                 int clampedLevel = Math.max(0, levelIdx);
-                BlockPos fixedAnchor = dev.selestor1462.cannonencoder.template.DirectionTemplate.resolveFixedAnchor(level, anchor.pos());
+                BlockPos fixedAnchor = anchor.pos();
 
                 dev.selestor1462.cannonencoder.template.PigCannonTemplate template = registry.getTemplate(anchor.templateId());
                 if (template == null) {

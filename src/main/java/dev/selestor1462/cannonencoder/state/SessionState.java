@@ -93,8 +93,9 @@ public record SessionState(
     }
 
     public SessionState withAnchor(AnchorState updatedAnchor) {
+        CalculationResult calculation = sameLaunchOrigin(this.anchor, updatedAnchor) ? this.lastCalculation : null;
         return new SessionState(
-            this.cannonMode, updatedAnchor, this.lastCalculation, this.selectedRow, this.selectedCol,
+            this.cannonMode, updatedAnchor, calculation, this.selectedRow, this.selectedCol,
             this.easyPlaceEnabled, this.ftlAnchor, this.ftlCalculation, this.ftlSelectedRow, this.ftlSelectedCol, this.activeCatcherPos, this.highlightsVisible, this.cannonSize, this.targetHistory, this.sequentialRails
         );
     }
@@ -121,10 +122,18 @@ public record SessionState(
     }
 
     public SessionState withFtlAnchor(AnchorState updatedAnchor) {
+        boolean sameOrigin = sameLaunchOrigin(this.ftlAnchor, updatedAnchor);
         return new SessionState(
             this.cannonMode, this.anchor, this.lastCalculation, this.selectedRow, this.selectedCol,
-            this.easyPlaceEnabled, updatedAnchor, this.ftlCalculation, this.ftlSelectedRow, this.ftlSelectedCol, this.activeCatcherPos, this.highlightsVisible, this.cannonSize, this.targetHistory, this.sequentialRails
+            this.easyPlaceEnabled, updatedAnchor, sameOrigin ? this.ftlCalculation : null, this.ftlSelectedRow,
+            this.ftlSelectedCol, sameOrigin ? this.activeCatcherPos : null, this.highlightsVisible, this.cannonSize,
+            this.targetHistory, this.sequentialRails
         );
+    }
+
+    private static boolean sameLaunchOrigin(AnchorState previous, AnchorState updated) {
+        return previous != null && updated != null && previous.dimensionId().equals(updated.dimensionId())
+            && previous.pos().getX() == updated.pos().getX() && previous.pos().getZ() == updated.pos().getZ();
     }
 
     public SessionState withFtlCalculation(FtlCalculationResult updatedCalculation) {
