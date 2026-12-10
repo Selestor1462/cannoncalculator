@@ -1,5 +1,6 @@
 package dev.selestor1462.cannonencoder.client.validation;
 
+import dev.selestor1462.cannonencoder.client.WorldHighlightRenderer;
 import dev.selestor1462.cannonencoder.calc.CalculationResult;
 import dev.selestor1462.cannonencoder.calc.CodingSlot;
 import dev.selestor1462.cannonencoder.calc.ftl.FtlCalculationResult;
@@ -24,8 +25,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ObserverBlock;
-import net.minecraft.world.level.block.StainedGlassBlock;
-import net.minecraft.world.level.block.TintedGlassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class EncodingValidator {
@@ -37,9 +36,9 @@ public final class EncodingValidator {
         TemplateRegistry templateRegistry,
         SessionState state
     ) {
-        if (world == null || state == null || state.anchor() == null || state.anchor().pos().getY() <= 0 || state.lastCalculation() == null) {
+        if (world == null || state == null || state.anchor() == null || state.lastCalculation() == null) {
             return new ValidationReport(0, 0, 0, List.of(
-                EncodingError.error(BlockPos.ZERO, EncodingError.Type.MISSING_OBSERVER, "Cannot validate: cannon anchor (Y <= 0) or calculation is missing.")
+                EncodingError.error(BlockPos.ZERO, EncodingError.Type.MISSING_OBSERVER, "Cannot validate: cannon anchor or calculation is missing.")
             ));
         }
 
@@ -93,7 +92,7 @@ public final class EncodingValidator {
                     }
                 }
                 case GLASS -> {
-                    if (!isGlass(actual) && !actual.is(Blocks.OBSERVER)) {
+                    if (!WorldHighlightRenderer.isFullGlass(actual.getBlock()) && !actual.is(Blocks.OBSERVER)) {
                         errors.add(EncodingError.error(
                             pos,
                             EncodingError.Type.MISSING_GLASS,
@@ -142,7 +141,7 @@ public final class EncodingValidator {
             if (dirTemplate != null) {
                 int clampedCol = Math.max(0, Math.min(8, column));
                 int clampedLevel = Math.max(0, level);
-                BlockPos fixedAnchor = DirectionTemplate.resolveFixedAnchor(world, anchor.pos());
+                BlockPos fixedAnchor = anchor.pos();
                 int distanceToTarget = 9 - clampedCol;
 
                 for (SlotPattern pattern : dirTemplate.slotPatterns().values()) {
@@ -188,9 +187,9 @@ public final class EncodingValidator {
         TemplateRegistry templateRegistry,
         SessionState state
     ) {
-        if (world == null || state == null || state.ftlAnchor() == null || state.ftlAnchor().pos().getY() <= 0 || state.ftlCalculation() == null) {
+        if (world == null || state == null || state.ftlAnchor() == null || state.ftlCalculation() == null) {
             return new ValidationReport(0, 0, 0, List.of(
-                EncodingError.error(BlockPos.ZERO, EncodingError.Type.MISSING_OBSERVER, "Cannot validate: FTL cannon anchor (Y <= 0) or calculation is missing.")
+                EncodingError.error(BlockPos.ZERO, EncodingError.Type.MISSING_OBSERVER, "Cannot validate: FTL cannon anchor or calculation is missing.")
             ));
         }
 
@@ -262,7 +261,7 @@ public final class EncodingValidator {
                     }
                 }
                 case GLASS -> {
-                    if (!isGlass(actual) && !actual.is(Blocks.OBSERVER)) {
+                    if (!WorldHighlightRenderer.isFullGlass(actual.getBlock()) && !actual.is(Blocks.OBSERVER)) {
                         errors.add(EncodingError.error(
                             pos,
                             EncodingError.Type.MISSING_GLASS,
@@ -297,8 +296,8 @@ public final class EncodingValidator {
         int clampedCol = Math.max(0, Math.min(8, column));
         int baseRelX = 0;
         int baseRelZ = -49;
-        BlockPos baseAnchor = FtlPearlCannonTemplate.resolveBaseAnchor(anchor.pos());
-        int cannonBaseRailY = FtlPearlCannonTemplate.resolveCannonBaseY(anchor.pos());
+        BlockPos baseAnchor = FtlPearlCannonTemplate.resolveBaseAnchor(anchor.pos(), anchor.panelPos());
+        int cannonBaseRailY = FtlPearlCannonTemplate.resolveCannonBaseY(anchor.pos(), anchor.panelPos());
         int levelBaseRailY = cannonBaseRailY + clampedLevel * 4;
         int rotationSteps = FtlPearlCannonTemplate.getRotationSteps(anchor.templateId());
         FtlEncodingData enc = calc.encodingData();
@@ -357,12 +356,6 @@ public final class EncodingValidator {
         }
 
         return new ValidationReport(level, column, checkedCount, errors);
-    }
-
-    private static boolean isGlass(BlockState actual) {
-        return actual.is(Blocks.GLASS)
-            || actual.getBlock() instanceof StainedGlassBlock
-            || actual.getBlock() instanceof TintedGlassBlock;
     }
 
     private static int getBitInSlot(CodingSlot slot, int globalBitIndex) {

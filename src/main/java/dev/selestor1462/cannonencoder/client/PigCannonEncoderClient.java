@@ -113,7 +113,7 @@ public final class PigCannonEncoderClient implements ClientModInitializer {
 
         // World Gizmo rendering (borders, direction arrows, beacon beams)
         LevelRenderEvents.BEFORE_GIZMOS.register(context ->
-            WorldHighlightRenderer.render(context, this.highlightManager)
+            WorldHighlightRenderer.render(context, this.highlightManager, this.stateStore)
         );
     }
 
@@ -124,31 +124,6 @@ public final class PigCannonEncoderClient implements ClientModInitializer {
             return;
         }
         SessionState state = this.stateStore.get(sessionContext.get().environmentKey());
-
-        // If chunks are loaded in the world, verify and persist panelPos if not yet recorded
-        if (client.level != null) {
-            if (state.cannonMode() == CannonMode.FTL_PEARL_CANNON && state.ftlAnchor() != null) {
-                AnchorState fa = state.ftlAnchor();
-                if (fa.panelPos() == null && client.level.hasChunkAt(fa.pos())) {
-                    BlockPos p = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.findFtlLampPanel(fa.pos());
-                    if (p != null) {
-                        AnchorState updatedFa = fa.withPanelPos(p);
-                        state = state.withFtlAnchor(updatedFa);
-                        this.stateStore.set(sessionContext.get().environmentKey(), state);
-                    }
-                }
-            } else if (state.cannonMode() == CannonMode.PIG_CANNON && state.anchor() != null) {
-                AnchorState pa = state.anchor();
-                if (pa.panelPos() == null && client.level.hasChunkAt(pa.pos())) {
-                    BlockPos p = dev.selestor1462.cannonencoder.template.DirectionTemplate.findPigCannonLampPanel(client.level, pa.pos());
-                    if (p != null) {
-                        AnchorState updatedPa = pa.withPanelPos(p);
-                        state = state.withAnchor(updatedPa);
-                        this.stateStore.set(sessionContext.get().environmentKey(), state);
-                    }
-                }
-            }
-        }
 
         this.highlightManager.restore(sessionContext.get(), state);
         this.easyPlaceManager.setEnabled(state.easyPlaceEnabled());

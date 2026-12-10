@@ -1,5 +1,8 @@
 package dev.selestor1462.cannonencoder;
 
+import dev.selestor1462.cannonencoder.calc.ftl.FtlCalculationResult;
+import dev.selestor1462.cannonencoder.calc.ftl.Vec3d;
+import dev.selestor1462.cannonencoder.state.AnchorState;
 import dev.selestor1462.cannonencoder.state.CannonMode;
 import dev.selestor1462.cannonencoder.state.ClientStateStore;
 import dev.selestor1462.cannonencoder.state.SessionState;
@@ -7,12 +10,60 @@ import dev.selestor1462.cannonencoder.state.TargetRecord;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class StatePersistenceTest {
+
+    @Test
+    public void savedFtlAnchorAndPanelSurviveReload(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("cannoncalculator.json");
+        String world = "singleplayer:anchor_test";
+        AnchorState anchor = new AnchorState(new BlockPos(16, 128, -2), "minecraft:overworld", "ftl_836",
+            new BlockPos(14, 129, -5));
+        ClientStateStore store = new ClientStateStore(file);
+        store.set(world, SessionState.empty().withFtlAnchor(anchor));
+
+        ClientStateStore reloaded = new ClientStateStore(file);
+        assertNull(reloaded.get("singleplayer:other_world").ftlAnchor());
+        assertEquals(anchor, reloaded.findSavedSession(world).ftlAnchor());
+    }
+
+    @Test
+    public void acceptsManualFtlAnchorAtSameOriginAndClearsTrajectoryForMovedAnchor() {
+        BlockPos lever = new BlockPos(16, 128, 0);
+        BlockPos panel = lever.north(4);
+        AnchorState anchor = new AnchorState(lever, "minecraft:overworld", "ftl_836", panel);
+        FtlCalculationResult calculation = new FtlCalculationResult(0, 0, 0, 0, 0, null, null, null,
+            0, false, 0, 0, new Vec3d(100, 256, 200), null);
+        SessionState state = SessionState.empty().withFtlAnchor(anchor).withFtlCalculation(calculation);
+
+        SessionState manual = state.withFtlAnchor(new AnchorState(lever, anchor.dimensionId(), anchor.templateId()));
+        assertNull(manual.ftlAnchor().panelPos());
+        assertEquals(calculation, manual.ftlCalculation());
+        assertNotNull(manual.activeCatcherPos());
+
+        SessionState moved = state.withFtlAnchor(new AnchorState(lever.west(2), anchor.dimensionId(), anchor.templateId()));
+        assertNull(moved.ftlCalculation());
+        assertNull(moved.activeCatcherPos());
+    }
+
+    @Test
+    public void manualAnchorsPersistAtZeroAndBelowZero(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("cannoncalculator.json");
+        String world = "singleplayer:manual";
+        AnchorState pig = new AnchorState(new BlockPos(-15, -20, 34), "minecraft:overworld", "cannon_v1");
+        AnchorState ftl = new AnchorState(new BlockPos(30, 0, 22), "minecraft:the_nether", "ftl_836");
+        ClientStateStore store = new ClientStateStore(file);
+        store.set(world, SessionState.empty().withAnchor(pig).withFtlAnchor(ftl));
+
+        SessionState saved = new ClientStateStore(file).get(world);
+        assertEquals(pig, saved.anchor());
+        assertEquals(ftl, saved.ftlAnchor());
+    }
 
     @Test
     public void testEasyPlaceAndSequentialRailsPersistAcrossRejoin(@TempDir Path tempDir) {

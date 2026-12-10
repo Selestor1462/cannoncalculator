@@ -21,7 +21,7 @@ public final class ResultMessageFormatter {
         double minutes = totalTicks / 1200.0;
         return List.of(
             line("X Landing Spot: " + result.landingX() + "     Z Landing Spot: " + result.landingZ()),
-            line("Time: " + totalTicks + " ticks (~" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + ")"),
+            line("Time to charge: " + totalTicks + " ticks (~" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + ")"),
             line("X Motion: " + result.xMotion() + "     Z Motion: " + result.zMotion()),
             line("First Accel: " + result.straightAccelFirst() + "     Second Accel: " + result.straightAccelSecond()),
             line("Third Accel: " + result.diagonalAccelThird() + "     Fourth Accel: " + result.diagonalAccelFourth()),
