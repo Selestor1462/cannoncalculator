@@ -1,5 +1,6 @@
 package dev.selestor1462.cannonencoder.client;
 
+import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager;
 import dev.selestor1462.cannonencoder.template.HighlightType;
 import dev.selestor1462.cannonencoder.template.HighlightedBlock;
 import java.util.ArrayList;
@@ -51,8 +52,11 @@ public final class MaterialChecklist {
         for (Map.Entry<Item, Integer> e : neededCounts.entrySet()) {
             Item item = e.getKey();
             int req = e.getValue();
-            int avail = (player != null) ? countItemInInventory(player, item) : 0;
-            String name = new ItemStack(item).getHoverName().getString();
+            HighlightType material = groupedMaterial(item);
+            int avail = (player != null) ? countItemInInventory(player, item, material) : 0;
+            String name = material != null
+                ? BlockPickerManager.placementItemName(material, item).getString()
+                : new ItemStack(item).getHoverName().getString();
             result.add(new Entry(item, name, req, avail));
         }
 
@@ -63,7 +67,7 @@ public final class MaterialChecklist {
         return switch (type) {
             case OBSERVER, TARGET_OBSERVER -> Items.OBSERVER;
             case RAIL -> Items.ACTIVATOR_RAIL;
-            case GLASS -> Blocks.STAINED_GLASS.black().asItem();
+            case GLASS, STAINED_GLASS -> Blocks.STAINED_GLASS.black().asItem();
             case REDSTONE_DUST -> Items.REDSTONE;
             case NOTE_BLOCK -> Items.NOTE_BLOCK;
             case CATCHER_BLOCK -> Blocks.STAINED_GLASS.red().asItem();
@@ -74,28 +78,21 @@ public final class MaterialChecklist {
         };
     }
 
-    private static int countItemInInventory(Player player, Item item) {
+    private static HighlightType groupedMaterial(Item item) {
+        if (item == Blocks.STAINED_GLASS.black().asItem()) return HighlightType.GLASS;
+        if (item == Blocks.STAINED_GLASS.red().asItem()) return HighlightType.CATCHER_BLOCK;
+        if (item == Blocks.CARPET.gray().asItem()) return HighlightType.GRAY_CARPET;
+        return null;
+    }
+
+    private static int countItemInInventory(Player player, Item item, HighlightType material) {
         int count = 0;
-        Item blackGlassItem = Blocks.STAINED_GLASS.black().asItem();
-        Item redGlassItem = Blocks.STAINED_GLASS.red().asItem();
-        Item grayCarpetItem = Blocks.CARPET.gray().asItem();
-        Item lightGrayCarpetItem = Blocks.CARPET.lightGray().asItem();
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (stack.isEmpty()) continue;
-            if (stack.is(item)) {
-                count += stack.getCount();
-            } else if (item == Items.ACTIVATOR_RAIL && stack.is(Items.POWERED_RAIL)) {
-                // Activator rails and powered rails have the same properties in cannons
-                count += stack.getCount();
-            } else if (item == blackGlassItem && (stack.is(Items.GLASS) || stack.is(Items.TINTED_GLASS) || (stack.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock))) {
-                // Any glass can satisfy glass support in player inventory
-                count += stack.getCount();
-            } else if (item == redGlassItem && (stack.is(Items.HONEY_BLOCK) || stack.is(Items.SLIME_BLOCK))) {
-                // Honey or slime can also satisfy catcher block!
-                count += stack.getCount();
-            } else if (item == grayCarpetItem && stack.is(lightGrayCarpetItem)) {
-                // Light gray carpet can also satisfy gray carpet
+            boolean matches = material != null ? BlockPickerManager.matchesPlacementItem(material, stack, item)
+                : stack.is(item) || (item == Items.ACTIVATOR_RAIL && stack.is(Items.POWERED_RAIL));
+            if (matches) {
                 count += stack.getCount();
             }
         }

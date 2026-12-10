@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.0] - 2026-12-10
+
+### Features
+
+- new feature: added a glowing anchor marker with the same look across supported Minecraft versions
+- new feature: EasyPlace accepts any full glass block for encoding, any full-cube block for the catcher, and all wool carpet colors
+
+### Bugfixes
+
+- bugfix: Auto Anchor verifies the cannon layout and rejects ambiguous matches
+- bugfix: manual anchors save the exact coordinates, including Y=0 and below
+- bugfix: EasyPlace keeps the selected slot when aiming between glass and observer previews
+- bugfix: EasyPlace protects hotbar tools and fireworks and shows the correct missing material
+- bugfix: EasyPlace prefers black stained glass for encoding and red stained glass for the catcher
+- bugfix: Pick Block on the catcher preview selects red stained glass only
+- bugfix: Step mode shows the observer above a note block after the note block has been placed
+- bugfix: renamed the Pig Cannon time estimate to “Time to charge”
+
 ## [1.1.0] - 2026-11-23
 
 - Hotfix: item duplication in singleplayer
