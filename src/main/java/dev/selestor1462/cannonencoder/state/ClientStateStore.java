@@ -62,10 +62,8 @@ public final class ClientStateStore {
         this.save();
     }
 
-    public synchronized SessionState get(String environmentKey) {
-        if (environmentKey == null) {
-            return SessionState.empty(this.globalEasyPlace, this.globalSequentialRails, this.globalHighlightsVisible);
-        }
+    public synchronized SessionState findSavedSession(String environmentKey) {
+        if (environmentKey == null) return null;
         SessionState direct = this.sessions.get(environmentKey);
         if (direct != null) {
             return direct;
@@ -78,43 +76,12 @@ public final class ClientStateStore {
             }
         }
 
-        // Port-insensitive fallback for multiplayer (e.g. "multiplayer:example.com:25565" vs "multiplayer:example.com")
-        if (environmentKey.startsWith("multiplayer:")) {
-            String bareKey = environmentKey;
-            int colonIdx = environmentKey.lastIndexOf(':');
-            if (colonIdx > "multiplayer:".length()) {
-                bareKey = environmentKey.substring(0, colonIdx);
-            }
-            for (Map.Entry<String, SessionState> entry : this.sessions.entrySet()) {
-                String k = entry.getKey();
-                if (k.startsWith("multiplayer:")) {
-                    String entryBare = k;
-                    int c = k.lastIndexOf(':');
-                    if (c > "multiplayer:".length()) {
-                        entryBare = k.substring(0, c);
-                    }
-                    if (bareKey.equalsIgnoreCase(entryBare)) {
-                        return entry.getValue();
-                    }
-                }
-            }
-        }
+        return null;
+    }
 
-        // Migration from legacy "singleplayer:." or "session:default" keys
-        SessionState legacyDot = this.sessions.remove("singleplayer:.");
-        if (legacyDot != null) {
-            this.sessions.put(environmentKey, legacyDot);
-            this.save();
-            return legacyDot;
-        }
-
-        SessionState legacyDefault = this.sessions.remove("session:default");
-        if (legacyDefault != null) {
-            this.sessions.put(environmentKey, legacyDefault);
-            this.save();
-            return legacyDefault;
-        }
-
+    public synchronized SessionState get(String environmentKey) {
+        SessionState saved = this.findSavedSession(environmentKey);
+        if (saved != null) return saved;
         return SessionState.empty(this.globalEasyPlace, this.globalSequentialRails, this.globalHighlightsVisible);
     }
 

@@ -98,7 +98,7 @@ public final class PigCannonEncoderClient implements ClientModInitializer {
         // World rendering: 3D models and wireframes
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             WorldHighlightRenderer.renderBlockModels(context, this.highlightManager);
-            WorldHighlightRenderer.render(context, this.highlightManager);
+            WorldHighlightRenderer.render(context, this.highlightManager, this.stateStore);
         });
     }
 
@@ -110,19 +110,6 @@ public final class PigCannonEncoderClient implements ClientModInitializer {
         }
         ClientSessionContext context = sessionContext.get();
         dev.selestor1462.cannonencoder.state.SessionState state = this.stateStore.get(context.environmentKey());
-
-        // If chunks are loaded in the world, verify and persist panelPos if not yet recorded
-        if (client.level != null && state.anchor() != null) {
-            dev.selestor1462.cannonencoder.state.AnchorState pa = state.anchor();
-            if (pa.panelPos() == null && client.level.hasChunkAt(pa.pos())) {
-                net.minecraft.core.BlockPos p = dev.selestor1462.cannonencoder.template.DirectionTemplate.findPigCannonLampPanel(client.level, pa.pos());
-                if (p != null) {
-                    dev.selestor1462.cannonencoder.state.AnchorState updatedPa = pa.withPanelPos(p);
-                    state = state.withAnchor(updatedPa);
-                    this.stateStore.set(context.environmentKey(), state);
-                }
-            }
-        }
 
         this.easyPlaceManager.setEnabled(state.easyPlaceEnabled());
         this.highlightManager.restore(context, state);

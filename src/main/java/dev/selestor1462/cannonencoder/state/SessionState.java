@@ -78,8 +78,12 @@ public record SessionState(
     }
 
     public SessionState withAnchor(AnchorState updatedAnchor) {
+        boolean sameOrigin = this.anchor != null && updatedAnchor != null
+            && this.anchor.dimensionId().equals(updatedAnchor.dimensionId())
+            && this.anchor.pos().getX() == updatedAnchor.pos().getX()
+            && this.anchor.pos().getZ() == updatedAnchor.pos().getZ();
         return new SessionState(
-            this.cannonMode, updatedAnchor, this.lastCalculation, this.selectedRow, this.selectedCol,
+            this.cannonMode, updatedAnchor, sameOrigin ? this.lastCalculation : null, this.selectedRow, this.selectedCol,
             this.easyPlaceEnabled, this.highlightsVisible, this.targetHistory, this.sequentialRails
         );
     }

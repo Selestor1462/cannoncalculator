@@ -59,14 +59,20 @@ public final class CannonCommand {
                     .then(ClientCommandManager.literal("here")
                         .executes(context -> setAnchorHere(context.getSource(), stateStore, highlightManager)))
                     .then(ClientCommandManager.argument("x", IntegerArgumentType.integer())
-                        .then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+                        .then(ClientCommandManager.argument("y_or_z", IntegerArgumentType.integer())
                             .executes(context -> setAnchor(
                                 context.getSource(),
                                 stateStore,
                                 highlightManager,
-                                IntegerArgumentType.getInteger(context, "x"),
-                                IntegerArgumentType.getInteger(context, "z")
+                                new BlockPos(IntegerArgumentType.getInteger(context, "x"),
+                                    context.getSource().getPlayer().blockPosition().getY(),
+                                    IntegerArgumentType.getInteger(context, "y_or_z"))
                             ))
+                            .then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+                                .executes(context -> setAnchor(context.getSource(), stateStore, highlightManager,
+                                    new BlockPos(IntegerArgumentType.getInteger(context, "x"),
+                                        IntegerArgumentType.getInteger(context, "y_or_z"),
+                                        IntegerArgumentType.getInteger(context, "z")))))
                         )
                     )
                 )
@@ -125,33 +131,25 @@ public final class CannonCommand {
         return 0;
     }
 
-    private static int setAnchor(
-        FabricClientCommandSource source,
-        ClientStateStore stateStore,
-        HighlightManager highlightManager,
-        int x,
-        int z
-    ) {
+    private static int setAnchor(FabricClientCommandSource source, ClientStateStore stateStore, HighlightManager highlightManager, BlockPos pos) {
         ClientSessionContext context = requireSessionContext(source);
         if (context == null) return 0;
 
         SessionState state = stateStore.get(context.environmentKey());
-        BlockPos pos = new BlockPos(x, 0, z);
-
-        AnchorState anchor = new AnchorState(pos, context.dimensionId(), TemplateRegistry.CANNON_V1_DEFAULT);
+        String templateId = TemplateRegistry.CANNON_V1_DEFAULT;
+        AnchorState anchor = new AnchorState(pos, context.dimensionId(), templateId);
         SessionState updated = state.withAnchor(anchor);
         stateStore.set(context.environmentKey(), updated);
-        source.sendFeedback(Component.literal(PREFIX + "§aPig Cannon Anchor saved at X=" + x + ", Z=" + z));
-        if (updated.lastCalculation() != null) {
-            highlightManager.apply(context, updated, updated.lastCalculation(), updated.selectedRow(), updated.selectedCol());
-        }
+        highlightManager.restore(context, updated);
+        source.sendFeedback(Component.literal(PREFIX + "§a" + state.cannonMode().displayName()
+            + " anchor saved at " + pos.toShortString()));
         return 1;
     }
 
     private static int setAnchorHere(FabricClientCommandSource source, ClientStateStore stateStore, HighlightManager highlightManager) {
         if (source.getPlayer() == null) return 0;
         BlockPos pos = source.getPlayer().blockPosition();
-        return setAnchor(source, stateStore, highlightManager, pos.getX(), pos.getZ());
+        return setAnchor(source, stateStore, highlightManager, pos);
     }
 
     private static int clearAnchor(FabricClientCommandSource source, ClientStateStore stateStore, HighlightManager highlightManager) {
@@ -199,12 +197,12 @@ public final class CannonCommand {
         if (client.player == null || client.level == null) return 0;
 
         SessionState state = stateStore.get(context.environmentKey());
-        AutoAnchorDetector.DetectionResult res = AutoAnchorDetector.detectPigCannonAnchor(
-            client.level, client.player.blockPosition()
+        AutoAnchorDetector.DetectionResult res = AutoAnchorDetector.detectAnchor(
+            client.level, client.player.blockPosition(), CannonMode.PIG_CANNON
         );
 
-        if (res == null || res.pos() == null || res.pos().getY() <= 0) {
-            source.sendFeedback(Component.literal(PREFIX + "§cFailed to find Pig Cannon anchor nearby! Stand near 4x9 selector panel, or set custom anchor via /cannon anchor set <x> <z>."));
+        if (res == null) {
+            source.sendFeedback(Component.literal(PREFIX + "§cFailed to find Pig Cannon anchor nearby! Stand near 4x9 selector panel, or set custom anchor via /cannon anchor set <x> <y> <z>."));
             return 0;
         }
 
@@ -213,7 +211,7 @@ public final class CannonCommand {
         SessionState updated = state.withAnchor(anchor);
         stateStore.set(context.environmentKey(), updated);
         highlightManager.restore(context, updated);
-        source.sendFeedback(Component.literal(PREFIX + "§a✔ Auto-detected Pig Cannon Anchor at X=" + pos.getX() + ", Z=" + pos.getZ() + " (" + res.description() + ")"));
+        source.sendFeedback(Component.literal(PREFIX + "§a✔ Auto-detected Pig Cannon Anchor at X=" + pos.getX() + ", Z=" + pos.getZ() + ""));
         return 1;
     }
 

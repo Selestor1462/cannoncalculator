@@ -340,15 +340,15 @@ public final class PigCannonScreen extends Screen {
 
     private void updateAnchorTooltip(AnchorState anchor) {
         if (this.setAnchorBtn == null) return;
-        if (anchor != null && anchor.pos() != null && anchor.pos().getY() > 0) {
+        if (anchor != null) {
             String tip = "⚓ Auto Anchor (Launch Origin: X=" + anchor.pos().getX() + ", Z=" + anchor.pos().getZ() + ")\n"
                 + "§7Click to auto-detect nearby 4x9 selector panel.\n"
-                + "§8(Custom cannons can be set via /cannon anchor set <x> <z>)";
+                + "§8(Custom cannons can be set via /cannon anchor set <x> <y> <z>)";
             this.setAnchorBtn.setTooltip(Tooltip.create(Component.literal(tip)));
         } else {
             String tip = "⚓ Auto Anchor (No anchor set)\n"
                 + "§7Click to auto-detect nearby 4x9 selector panel.\n"
-                + "§8(Custom cannons can be set via /cannon anchor set <x> <z>)";
+                + "§8(Custom cannons can be set via /cannon anchor set <x> <y> <z>)";
             this.setAnchorBtn.setTooltip(Tooltip.create(Component.literal(tip)));
         }
     }
@@ -358,11 +358,11 @@ public final class PigCannonScreen extends Screen {
         Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
         if (sessionContext.isEmpty()) return;
 
-        AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectPigCannonAnchor(
-            this.minecraft.level, this.minecraft.player.blockPosition()
+        AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectAnchor(
+            this.minecraft.level, this.minecraft.player.blockPosition(), CannonMode.PIG_CANNON
         );
-        if (autoDet == null || autoDet.pos() == null || autoDet.pos().getY() <= 0) {
-            this.statusMessage = "§c✖ Failed to find Pig Cannon anchor nearby! Stand near snow layers (or set via /cannon anchor set <x> <z>).";
+        if (autoDet == null) {
+            this.statusMessage = "§c✖ Failed to find Pig Cannon anchor nearby! Stand near snow layers (or set via /cannon anchor set <x> <y> <z>).";
             if (this.minecraft.player != null) {
                 this.minecraft.player.displayClientMessage(Component.translatable("cannoncalculator.gui.auto_anchor_failed", "Pig Cannon"), true);
             }
@@ -370,13 +370,12 @@ public final class PigCannonScreen extends Screen {
         }
 
         BlockPos targetPos = autoDet.pos();
-        String desc = autoDet.description();
         AnchorState anchor = new AnchorState(targetPos, sessionContext.get().dimensionId(), TemplateRegistry.CANNON_V1_DEFAULT, autoDet.panelPos());
         SessionState state = this.stateStore.get(sessionContext.get().environmentKey());
         SessionState updated = state.withAnchor(anchor);
 
         this.stateStore.set(sessionContext.get().environmentKey(), updated);
-        this.statusMessage = "§a✔ Auto-detected Pig Cannon Anchor at X=" + targetPos.getX() + ", Y=" + targetPos.getY() + ", Z=" + targetPos.getZ() + " (" + desc + ")!";
+        this.statusMessage = "§a✔ Auto-detected Pig Cannon Anchor at X=" + targetPos.getX() + ", Y=" + targetPos.getY() + ", Z=" + targetPos.getZ() + "!";
         if (this.minecraft.player != null) {
             this.minecraft.player.displayClientMessage(Component.translatable("cannoncalculator.gui.auto_anchor_success", "Pig Cannon"), true);
         }
@@ -400,17 +399,17 @@ public final class PigCannonScreen extends Screen {
             cachedDestZ = this.destZBox.getValue();
 
             AnchorState anchor = state.effectiveAnchor(CannonMode.PIG_CANNON);
-            if ((anchor == null || anchor.pos().getY() <= 0) && this.minecraft.player != null && this.minecraft.level != null) {
-                AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectPigCannonAnchor(
-                    this.minecraft.level, this.minecraft.player.blockPosition()
+            if ((anchor == null || !anchor.dimensionId().equals(sessionContext.get().dimensionId())) && this.minecraft.player != null && this.minecraft.level != null) {
+                AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectAnchor(
+                    this.minecraft.level, this.minecraft.player.blockPosition(), CannonMode.PIG_CANNON
                 );
-                if (autoDet != null && autoDet.pos().getY() > 0) {
+                if (autoDet != null) {
                     anchor = new AnchorState(autoDet.pos(), sessionContext.get().dimensionId(), TemplateRegistry.CANNON_V1_DEFAULT, autoDet.panelPos());
                     state = state.withAnchor(anchor);
                     this.stateStore.set(sessionContext.get().environmentKey(), state);
                 }
             }
-            if (anchor == null || anchor.pos().getY() <= 0) {
+            if (anchor == null || !anchor.dimensionId().equals(sessionContext.get().dimensionId())) {
                 this.statusMessage = "§cFailed to find Pig Cannon Anchor! Stand near selector panel & click '⚓ Anchor'.";
                 return;
             }
@@ -433,7 +432,7 @@ public final class PigCannonScreen extends Screen {
             int totalTicks = result.straightAccelFirst() + result.straightAccelSecond() + result.diagonalAccelThird() + result.diagonalAccelFourth() + result.directionCode();
             double minutes = totalTicks / 1200.0;
             this.statusMessage = String.format(java.util.Locale.ROOT,
-                "§aCalculated! Land: [%d, %d] | Time: %dt (~%.1fm) | Dir: %d",
+                "§aCalculated! Land: [%d, %d] | Time to charge: %dt (~%.1fm) | Dir: %d",
                 result.landingX(), result.landingZ(), totalTicks, minutes, result.directionCode());
         } catch (NumberFormatException e) {
             this.statusMessage = "§cInvalid numbers in coordinate fields.";
@@ -1094,7 +1093,7 @@ public final class PigCannonScreen extends Screen {
             int totalTicks = calc.straightAccelFirst() + calc.straightAccelSecond() + calc.diagonalAccelThird() + calc.diagonalAccelFourth() + calc.directionCode();
             double minutes = totalTicks / 1200.0;
 
-            graphics.drawString(this.font, Component.literal("§7Dir: §e" + calc.directionCode() + "   §6Time: §e" + totalTicks + "t §7(~§f" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + "§7)"), x + 4, y + 16, 0xFFDDDDDD);
+            graphics.drawString(this.font, Component.literal("§7Dir: §e" + calc.directionCode() + "   §6Time to charge: §e" + totalTicks + "t §7(~§f" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + "§7)"), x + 4, y + 16, 0xFFDDDDDD);
             graphics.drawString(this.font, Component.literal("§71st: §b" + calc.straightAccelFirst() + "     §72nd: §a" + calc.straightAccelSecond()), x + 4, y + 27, 0xFFDDDDDD);
             graphics.drawString(this.font, Component.literal("§73rd: §e" + calc.diagonalAccelThird() + " §74th: §6" + calc.diagonalAccelFourth()), x + 4, y + 38, 0xFFDDDDDD);
             graphics.drawString(this.font, Component.literal("§7Anchor: §f" + calc.initX() + ", " + calc.initZ() + "  §7Dest: §f" + calc.destX() + ", " + calc.destZ()), x + 4, y + 49, 0xFFAAAAAA);
@@ -1104,7 +1103,7 @@ public final class PigCannonScreen extends Screen {
             int totalTicks = calc.straightAccelFirst() + calc.straightAccelSecond() + calc.diagonalAccelThird() + calc.diagonalAccelFourth() + calc.directionCode();
             double minutes = totalTicks / 1200.0;
             graphics.drawString(this.font, Component.literal("§7Dir: §e" + calc.directionCode() + " §7| Land: §a[" + calc.landingX() + ", " + calc.landingZ() + "]"), x + 4, y + 16, 0xFFDDDDDD);
-            graphics.drawString(this.font, Component.literal("§6Time: §e" + totalTicks + "t §7(~" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + ")"), x + 4, y + 27, 0xFFDDDDDD);
+            graphics.drawString(this.font, Component.literal("§6Time to charge: §e" + totalTicks + "t §7(~" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + ")"), x + 4, y + 27, 0xFFDDDDDD);
         } else {
             graphics.drawCenteredString(this.font, Component.translatable("cannoncalculator.gui.none"), x + width / 2, y + h / 2 - 4, 0xFF888888);
         }

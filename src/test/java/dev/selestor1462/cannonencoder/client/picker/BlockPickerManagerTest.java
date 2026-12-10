@@ -1,0 +1,121 @@
+package dev.selestor1462.cannonencoder.client.picker;
+
+import dev.selestor1462.cannonencoder.calc.CodingSlot;
+import dev.selestor1462.cannonencoder.template.HighlightType;
+import dev.selestor1462.cannonencoder.template.HighlightedBlock;
+import java.util.Arrays;
+import java.util.Map;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class BlockPickerManagerTest {
+    @BeforeAll
+    static void loadMinecraftRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = HighlightType.class, names = {"GLASS", "STAINED_GLASS"})
+    void choosesAnyFullGlassVariant(HighlightType type) {
+        for (Item glass : new Item[]{Items.GLASS, Items.TINTED_GLASS, Blocks.WHITE_STAINED_GLASS.asItem(), Blocks.CYAN_STAINED_GLASS.asItem()}) {
+            assertTrue(BlockPickerManager.matchesPlacementItem(type, new ItemStack(glass), Blocks.BLACK_STAINED_GLASS.asItem()));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = HighlightType.class, names = {"GLASS", "STAINED_GLASS"})
+    void rejectsPanesAndUnrelatedItemsForFullGlassGhost(HighlightType type) {
+        for (Item item : new Item[]{Items.GLASS_PANE, Blocks.BLUE_STAINED_GLASS_PANE.asItem(), Items.OBSERVER, Items.NOTE_BLOCK}) {
+            assertFalse(BlockPickerManager.matchesPlacementItem(type, new ItemStack(item), Blocks.BLACK_STAINED_GLASS.asItem()));
+        }
+        assertFalse(BlockPickerManager.matchesPlacementItem(type, ItemStack.EMPTY, Blocks.BLACK_STAINED_GLASS.asItem()));
+    }
+
+    @Test
+    void catcherAcceptsItsThreeMaterials() {
+        for (Item catcher : new Item[]{Blocks.RED_STAINED_GLASS.asItem(), Items.HONEY_BLOCK, Items.SLIME_BLOCK}) {
+            assertTrue(BlockPickerManager.matchesPlacementItem(HighlightType.CATCHER_BLOCK, new ItemStack(catcher), Blocks.RED_STAINED_GLASS.asItem()));
+        }
+        assertFalse(BlockPickerManager.matchesPlacementItem(HighlightType.CATCHER_BLOCK, new ItemStack(Items.GLASS), Blocks.RED_STAINED_GLASS.asItem()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = HighlightType.class, names = {"GLASS", "STAINED_GLASS"})
+    void encodingPrefersBlackGlassWithOtherFullGlassAsFallback(HighlightType type) {
+        HighlightedBlock target = new HighlightedBlock(BlockPos.ZERO, CodingSlot.DIRECTION, type, null, 0, 0, 0);
+        Item black = Blocks.BLACK_STAINED_GLASS.asItem();
+        assertSame(black, BlockPickerManager.resolveRequiredItem(target));
+
+        Map<Integer, ItemStack> inventory = Map.of(0, new ItemStack(Items.GLASS), 45, new ItemStack(black));
+        assertEquals(45, BlockPickerManager.findMaterialSlot(0,
+            slot -> inventory.getOrDefault(slot, ItemStack.EMPTY), type, black, false));
+        assertEquals(0, BlockPickerManager.findMaterialSlot(0,
+            slot -> slot == 0 ? new ItemStack(Items.GLASS) : ItemStack.EMPTY, type, black, false));
+    }
+
+    @Test
+    void missingMaterialNamesUsePlacementItemAndListAlternatives() {
+        HighlightedBlock target = new HighlightedBlock(BlockPos.ZERO, CodingSlot.DIRECTION,
+            HighlightType.LANDING_BLOCK, null, 0, 0, 0);
+        Item item = BlockPickerManager.resolveRequiredItem(target);
+        assertSame(Items.POWDER_SNOW_BUCKET, item);
+        assertEquals(Items.POWDER_SNOW_BUCKET.getDefaultInstance().getHoverName(),
+            BlockPickerManager.placementItemName(target.type(), item));
+        assertEquals("cannoncalculator.gui.any_glass_block", assertInstanceOf(TranslatableContents.class,
+            BlockPickerManager.placementItemName(HighlightType.GLASS, Blocks.BLACK_STAINED_GLASS.asItem()).getContents()).getKey());
+        assertEquals("cannoncalculator.gui.catcher_materials", assertInstanceOf(TranslatableContents.class,
+            BlockPickerManager.placementItemName(HighlightType.CATCHER_BLOCK, Blocks.RED_STAINED_GLASS.asItem()).getContents()).getKey());
+    }
+
+    @Test
+    void prefersEmptySlotOverSelectedToolOrOtherStacks() {
+        ItemStack[] hotbar = filledHotbar(Items.DIRT);
+        hotbar[2] = new ItemStack(Items.DIAMOND_PICKAXE);
+        hotbar[7] = ItemStack.EMPTY;
+        assertEquals(7, BlockPickerManager.findSafeHotbarSlot(2, slot -> hotbar[slot]));
+    }
+
+    @Test
+    void skipsToolsAndFireworksWhenNoSlotIsEmpty() {
+        ItemStack[] hotbar = filledHotbar(Items.FIREWORK_ROCKET);
+        hotbar[1] = new ItemStack(Items.NETHERITE_SWORD);
+        hotbar[2] = new ItemStack(Items.FIREWORK_STAR);
+        hotbar[4] = new ItemStack(Items.STONE);
+        assertEquals(4, BlockPickerManager.findSafeHotbarSlot(0, slot -> hotbar[slot]));
+        assertEquals(4, BlockPickerManager.findSafeHotbarSlot(1, slot -> hotbar[slot]));
+        assertEquals(4, BlockPickerManager.findSafeHotbarSlot(2, slot -> hotbar[slot]));
+    }
+
+    @Test
+    void refusesToReplaceAnySlotInProtectedHotbar() {
+        ItemStack[] hotbar = filledHotbar(Items.FIREWORK_ROCKET);
+        hotbar[3] = new ItemStack(Items.BOW);
+        hotbar[8] = new ItemStack(Items.SHEARS);
+        assertEquals(-1, BlockPickerManager.findSafeHotbarSlot(8, slot -> hotbar[slot]));
+    }
+
+    @Test
+    void keepsUsingSelectedSlotWhenItIsSafeAndTheHotbarIsFull() {
+        ItemStack[] hotbar = filledHotbar(Items.DIRT);
+        assertEquals(6, BlockPickerManager.findSafeHotbarSlot(6, slot -> hotbar[slot]));
+    }
+
+    private static ItemStack[] filledHotbar(Item item) {
+        ItemStack[] hotbar = new ItemStack[9];
+        Arrays.setAll(hotbar, i -> new ItemStack(item));
+        return hotbar;
+    }
+}

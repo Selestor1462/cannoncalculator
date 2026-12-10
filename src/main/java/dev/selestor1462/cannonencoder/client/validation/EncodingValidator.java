@@ -34,9 +34,9 @@ public final class EncodingValidator {
         TemplateRegistry templateRegistry,
         SessionState state
     ) {
-        if (world == null || state == null || state.anchor() == null || state.anchor().pos().getY() <= 0 || state.lastCalculation() == null) {
+        if (world == null || state == null || state.anchor() == null || state.lastCalculation() == null) {
             return new ValidationReport(0, 0, 0, List.of(
-                EncodingError.error(BlockPos.ZERO, EncodingError.Type.MISSING_OBSERVER, "Cannot validate: cannon anchor (Y <= 0) or calculation is missing.")
+                EncodingError.error(BlockPos.ZERO, EncodingError.Type.MISSING_OBSERVER, "Cannot validate: cannon anchor or calculation is missing.")
             ));
         }
 
@@ -139,7 +139,7 @@ public final class EncodingValidator {
             if (dirTemplate != null) {
                 int clampedCol = Math.max(0, Math.min(8, column));
                 int clampedLevel = Math.max(0, level);
-                BlockPos fixedAnchor = DirectionTemplate.resolveFixedAnchor(world, anchor.pos());
+                BlockPos fixedAnchor = anchor.pos();
                 int distanceToTarget = 9 - clampedCol;
 
                 for (SlotPattern pattern : dirTemplate.slotPatterns().values()) {

@@ -498,5 +498,10 @@
   "cannoncalculator.gui.delete_target_tooltip": "§cУдалить цель из истории",
   "cannoncalculator.gui.size.full": "Полная (6688)",
   "cannoncalculator.gui.size.half": "Половина (3344)",
-  "cannoncalculator.gui.size.quarter": "1/4 (1672)"
+  "cannoncalculator.gui.size.quarter": "1/4 (1672)",
+  "cannoncalculator.gui.pick_missing": "§e[Выбор блока] В инвентаре нет §f%s§e!",
+  "cannoncalculator.gui.pick_hotbar_full": "§eОсвободите ячейку на панели быстрого доступа.",
+  "cannoncalculator.gui.any_glass_block": "Любой полный блок стекла",
+  "cannoncalculator.gui.catcher_materials": "Красное стекло, блок мёда или блок слизи",
+  "cannoncalculator.gui.anchor_marker": "Якорь"
 }

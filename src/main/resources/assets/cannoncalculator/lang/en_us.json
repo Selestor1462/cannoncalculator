@@ -498,5 +498,10 @@
   "cannoncalculator.gui.delete_target_tooltip": "§cDelete target from history",
   "cannoncalculator.gui.size.full": "Full (6688)",
   "cannoncalculator.gui.size.half": "Half (3344)",
-  "cannoncalculator.gui.size.quarter": "1/4 (1672)"
+  "cannoncalculator.gui.size.quarter": "1/4 (1672)",
+  "cannoncalculator.gui.pick_missing": "§e[Pick Block] Missing §f%s§e in inventory!",
+  "cannoncalculator.gui.pick_hotbar_full": "§eMake room in your hotbar to pick this block.",
+  "cannoncalculator.gui.any_glass_block": "Any full glass block",
+  "cannoncalculator.gui.catcher_materials": "Red Stained Glass, a Honey Block, or a Slime Block",
+  "cannoncalculator.gui.anchor_marker": "Anchor"
 }
