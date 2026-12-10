@@ -1,347 +1,127 @@
 package dev.selestor1462.cannonencoder.client;
 
 import dev.selestor1462.cannonencoder.state.CannonMode;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class AutoAnchorDetector {
+    public record DetectionResult(BlockPos pos, BlockPos panelPos) {}
 
-    public record DetectionResult(CannonMode mode, BlockPos pos, String description, BlockPos panelPos) {
-        public DetectionResult(CannonMode mode, BlockPos pos, String description) {
-            this(mode, pos, description, null);
-        }
-    }
-
-    public static DetectionResult detectAnyAnchor(Level world, BlockPos playerPos) {
-        if (world == null || playerPos == null) return null;
-
-        DetectionResult pigRes = detectPigCannonAnchor(world, playerPos);
-        DetectionResult ftlRes = detectFtlAnchor(world, playerPos);
-
-        boolean pigHasPanel = (pigRes != null && pigRes.description() != null && pigRes.description().contains("panel"));
-        boolean ftlHasSign = (ftlRes != null && ftlRes.description() != null && ftlRes.description().contains("Sign"));
-
-        if (pigHasPanel && !ftlHasSign) {
-            return pigRes;
-        }
-        if (ftlHasSign && !pigHasPanel) {
-            return ftlRes;
-        }
-
-        if (ftlRes != null && pigRes != null) {
-            double dFtl = playerPos.distSqr(ftlRes.pos());
-            double dPig = playerPos.distSqr(pigRes.pos());
-            return (dFtl <= dPig) ? ftlRes : pigRes;
-        } else if (pigRes != null) {
-            return pigRes;
-        } else if (ftlRes != null) {
-            return ftlRes;
-        }
-        return null;
-    }
-
-    public static DetectionResult detectAnchor(Level world, BlockPos playerPos, CannonMode mode) {
-        if (world == null || playerPos == null) return null;
-
-        if (mode == CannonMode.FTL_PEARL_CANNON) {
-            return detectFtlAnchor(world, playerPos);
-        } else {
-            return detectPigCannonAnchor(world, playerPos);
-        }
-    }
-
-    private static boolean isAttachedToLampPanel(Level world, BlockPos pos, BlockPos panel) {
-        if (panel == null || world == null || pos == null) return false;
-        for (int dy = 0; dy < 4; dy++) {
-            for (int d = 0; d < 9; d++) {
-                BlockPos pX = panel.offset(d, dy, 0);
-                if (world.hasChunkAt(pX) && world.getBlockState(pX).is(Blocks.REDSTONE_LAMP)) {
-                    if (pos.distManhattan(pX) <= 1) return true;
-                }
-                BlockPos pZ = panel.offset(0, dy, d);
-                if (world.hasChunkAt(pZ) && world.getBlockState(pZ).is(Blocks.REDSTONE_LAMP)) {
-                    if (pos.distManhattan(pZ) <= 1) return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * For FTL Pearl Cannon: detects the cannon's firing/multishot lever.
-     * The anchor MUST be a lever.
-     */
-    public static DetectionResult detectFtlAnchor(Level world, BlockPos origin) {
+    public static DetectionResult detectAnchor(Level world, BlockPos origin, CannonMode mode) {
         if (world == null || origin == null) return null;
 
-        int radius = 12;
-        int minY = Math.max(world.getMinY(), origin.getY() - 6);
-        int maxY = Math.min(world.getMaxY(), origin.getY() + 6);
+        // Include the full panel and the blocks beside each potential anchor in the loaded area.
+        int radius = 25;
+        if (!world.hasChunksAt(origin.offset(-radius, 0, -radius), origin.offset(radius, 0, radius))) return null;
 
-        List<BlockPos> nearbyLevers = new ArrayList<>();
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dy = minY - origin.getY(); dy <= maxY - origin.getY(); dy++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    BlockPos p = origin.offset(dx, dy, dz);
-                    if (p.getY() > 0 && world.hasChunkAt(p) && world.getBlockState(p).is(Blocks.LEVER)) {
-                        nearbyLevers.add(p);
-                    }
-                }
+        return findVerifiedAnchor(origin, mode, world.getMinY(), world.getMaxY(), world::getBlockState);
+    }
+
+    static DetectionResult findVerifiedAnchor(BlockPos origin, CannonMode mode, int minY, int maxY,
+                                               Function<BlockPos, BlockState> blockAt) {
+        boolean ftl = mode == CannonMode.FTL_PEARL_CANNON;
+        int radius = ftl ? 12 : 16;
+        int height = ftl ? 6 : 15;
+        int bottom = Math.max(minY, origin.getY() - height);
+        int top = Math.min(maxY, origin.getY() + height);
+        if (bottom > top) return null;
+
+        DetectionResult found = null;
+        for (BlockPos pos : BlockPos.betweenClosed(
+            new BlockPos(origin.getX() - radius, bottom, origin.getZ() - radius),
+            new BlockPos(origin.getX() + radius, top, origin.getZ() + radius)
+        )) {
+            DetectionResult candidate = ftl
+                ? verifyFtlLever(pos, blockAt)
+                : verifyPigPanel(pos, blockAt);
+            if (candidate == null) continue;
+            if (found != null) return null;
+            found = candidate;
+        }
+        return found;
+    }
+
+    private static DetectionResult verifyFtlLever(BlockPos lever, Function<BlockPos, BlockState> blockAt) {
+        BlockState state = blockAt.apply(lever);
+        if (state == null || !state.is(Blocks.LEVER)) return null;
+        BlockPos support = switch (state.getValue(LeverBlock.FACE)) {
+            case FLOOR -> lever.below();
+            case CEILING -> lever.above();
+            case WALL -> lever.relative(state.getValue(LeverBlock.FACING).getOpposite());
+        };
+        BlockState supportState = blockAt.apply(support);
+        if (!isKnownNonLamp(supportState) || supportState.canBeReplaced()) return null;
+
+        // The 836 template's selector panel sits four blocks east, one down and two north of the firing lever.
+        BlockPos panel = lever.offset(4, -1, -2);
+        if (!isCompletePanel(panel, Direction.EAST, blockAt)) return null;
+
+        for (Direction side : Direction.values()) {
+            BlockPos sign = lever.relative(side);
+            BlockState marker = blockAt.apply(sign);
+            if (marker != null && marker.getBlock() instanceof SignBlock && hasOnlyLeverBeside(sign, lever, blockAt)) {
+                return new DetectionResult(lever.immutable(), panel);
             }
         }
-
-        if (nearbyLevers.isEmpty()) {
-            return null;
-        }
-
-        // Sort levers by distance to player (closest first)
-        nearbyLevers.sort(Comparator.comparingDouble(origin::distSqr));
-
-        // Priority 1: A lever that has a sign nearby with cannon/multishot keywords
-        for (BlockPos leverPos : nearbyLevers) {
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dy = -2; dy <= 2; dy++) {
-                    for (int dz = -3; dz <= 3; dz++) {
-                        BlockPos sp = leverPos.offset(dx, dy, dz);
-                        BlockEntity be = world.getBlockEntity(sp);
-                        if (be instanceof SignBlockEntity sign) {
-                            String text = getSignFullText(sign).toLowerCase(Locale.ROOT);
-                            if (text.contains("multishot") || text.contains("ftl") || text.contains("836")
-                                || text.contains("pearl") || text.contains("cannon") || text.contains("fire")) {
-                                BlockPos panel = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.findFtlLampPanel(leverPos);
-                                if (!isAttachedToLampPanel(world, leverPos, panel)) {
-                                    return new DetectionResult(
-                                        CannonMode.FTL_PEARL_CANNON,
-                                        leverPos,
-                                        "Sign '" + text.trim() + "' with lever at " + leverPos.toShortString(),
-                                        panel
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Priority 2: A lever with a verified 4x9 FTL Lamp Panel nearby
-        for (BlockPos leverPos : nearbyLevers) {
-            BlockPos panel = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.findFtlLampPanel(leverPos);
-            if (panel != null && panel.getY() > 0) {
-                if (!isAttachedToLampPanel(world, leverPos, panel)) {
-                    return new DetectionResult(
-                        CannonMode.FTL_PEARL_CANNON,
-                        leverPos,
-                        "Lever with 4x9 panel at " + panel.toShortString(),
-                        panel
-                    );
-                }
-            }
-        }
-
-        // Priority 3: Fall back to closest lever not directly attached to a lamp panel
-        for (BlockPos leverPos : nearbyLevers) {
-            BlockPos panel = dev.selestor1462.cannonencoder.template.FtlPearlCannonTemplate.findFtlLampPanel(leverPos);
-            if (!isAttachedToLampPanel(world, leverPos, panel)) {
-                return new DetectionResult(
-                    CannonMode.FTL_PEARL_CANNON,
-                    leverPos,
-                    "Lever at " + leverPos.toShortString(),
-                    panel
-                );
-            }
-        }
-
         return null;
     }
 
-    private static String getSignFullText(SignBlockEntity sign) {
-        if (sign == null) return "";
-        try {
-            StringBuilder sb = new StringBuilder();
-            java.lang.reflect.Method getFront = null;
-            try {
-                getFront = sign.getClass().getMethod("getFrontText");
-            } catch (Throwable ignored) {}
-
-            if (getFront != null) {
-                Object front = getFront.invoke(sign);
-                extractMessages(front, sb);
-                try {
-                    java.lang.reflect.Method getBack = sign.getClass().getMethod("getBackText");
-                    Object back = getBack.invoke(sign);
-                    extractMessages(back, sb);
-                } catch (Throwable ignored) {}
-            } else {
-                for (java.lang.reflect.Method m : sign.getClass().getMethods()) {
-                    if (m.getName().equals("getText") && m.getParameterCount() == 1) {
-                        Class<?> paramType = m.getParameterTypes()[0];
-                        if (paramType.isEnum()) {
-                            for (Object enumConst : paramType.getEnumConstants()) {
-                                Object st = m.invoke(sign, enumConst);
-                                extractMessages(st, sb);
-                            }
-                        }
-                    }
-                }
-            }
-            return sb.toString();
-        } catch (Throwable t) {
-            return "";
+    private static boolean hasOnlyLeverBeside(BlockPos sign, BlockPos anchor, Function<BlockPos, BlockState> blockAt) {
+        for (Direction side : Direction.values()) {
+            BlockPos pos = sign.relative(side);
+            if (pos.equals(anchor)) continue;
+            BlockState state = blockAt.apply(pos);
+            if (state == null || state.is(Blocks.LEVER)) return false;
         }
+        return true;
     }
 
-    private static void extractMessages(Object signTextObj, StringBuilder sb) {
-        if (signTextObj == null) return;
-        try {
-            for (java.lang.reflect.Method m : signTextObj.getClass().getMethods()) {
-                if (m.getName().equals("getMessages") && m.getParameterCount() == 1 && m.getParameterTypes()[0] == boolean.class) {
-                    Object res = m.invoke(signTextObj, false);
-                    if (res instanceof Iterable<?> iter) {
-                        for (Object comp : iter) {
-                            if (comp instanceof Component c) sb.append(c.getString()).append(" ");
-                        }
-                    } else if (res instanceof Component[] arr) {
-                        for (Component c : arr) {
-                            if (c != null) sb.append(c.getString()).append(" ");
-                        }
-                    }
-                    return;
-                }
-            }
-        } catch (Throwable ignored) {}
+    private static DetectionResult verifyPigPanel(BlockPos panel, Function<BlockPos, BlockState> blockAt) {
+        boolean east = isCompletePanel(panel, Direction.EAST, blockAt);
+        boolean south = isCompletePanel(panel, Direction.SOUTH, blockAt);
+        if (east == south) return null;
+        BlockPos snow = east ? panel.offset(-6, 0, 6) : panel.offset(6, 0, -6);
+        Direction barrel = east ? Direction.NORTH : Direction.WEST;
+        for (int offset = 0; offset < 4; offset++) {
+            BlockState state = blockAt.apply(snow.relative(barrel, offset));
+            if (state == null || !state.is(Blocks.SNOW)) return null;
+        }
+        BlockState before = blockAt.apply(snow.relative(barrel.getOpposite()));
+        BlockState after = blockAt.apply(snow.relative(barrel, 4));
+        if (before == null || after == null || before.is(Blocks.SNOW) || after.is(Blocks.SNOW)) return null;
+        return new DetectionResult(snow, panel.immutable());
     }
 
-    private static boolean isSnowLayer(BlockState state) {
-        if (state == null) return false;
-        return state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.POWDER_SNOW);
+    static boolean isCompletePanel(BlockPos corner, Direction columns, Function<BlockPos, BlockState> blockAt) {
+        BlockState first = blockAt.apply(corner);
+        if (first == null || !first.is(Blocks.REDSTONE_LAMP)) return false;
+        for (int col = 0; col < 9; col++) {
+            BlockPos bottom = corner.relative(columns, col);
+            if (!isKnownNonLamp(blockAt.apply(bottom.below())) || !isKnownNonLamp(blockAt.apply(bottom.above(4)))) {
+                return false;
+            }
+            for (int row = 0; row < 4; row++) {
+                BlockState cell = blockAt.apply(bottom.above(row));
+                if (cell == null || !cell.is(Blocks.REDSTONE_LAMP)) return false;
+            }
+        }
+        BlockPos before = corner.relative(columns.getOpposite());
+        BlockPos after = corner.relative(columns, 9);
+        for (int row = 0; row < 4; row++) {
+            if (!isKnownNonLamp(blockAt.apply(before.above(row))) || !isKnownNonLamp(blockAt.apply(after.above(row)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    /**
-     * For Pig Cannon: locates the cannon's leftmost snow layer.
-     * Uses the 4x9 Redstone Lamp panel geometry to locate the canonical snow anchor
-     * and verifies snow layers in the area.
-     */
-    public static DetectionResult detectPigCannonAnchor(Level world, BlockPos origin) {
-        if (world == null || origin == null) return null;
-
-        // 1. First attempt: locate the 4x9 Redstone Lamp selector panel within close range (radius 16)
-        BlockPos panel = dev.selestor1462.cannonencoder.template.DirectionTemplate.findPigCannonLampPanel(world, origin);
-        if (panel != null && panel.getY() > 0 && origin.distSqr(panel) <= 256.0) {
-            BlockPos canonicalSnow = dev.selestor1462.cannonencoder.template.DirectionTemplate.resolveFixedAnchor(world, panel);
-            if (canonicalSnow != null && canonicalSnow.getY() > 0 && world.hasChunkAt(canonicalSnow)) {
-                // MUST verify that canonicalSnow actually has snow layers / snow blocks
-                if (isSnowLayer(world.getBlockState(canonicalSnow))) {
-                    return new DetectionResult(CannonMode.PIG_CANNON, canonicalSnow, "Aligned with 4x9 selector panel at " + panel.toShortString(), panel);
-                }
-                if (isSnowLayer(world.getBlockState(canonicalSnow.below()))) {
-                    return new DetectionResult(CannonMode.PIG_CANNON, canonicalSnow.below(), "Aligned with 4x9 selector panel at " + panel.toShortString(), panel);
-                }
-                if (isSnowLayer(world.getBlockState(canonicalSnow.above()))) {
-                    return new DetectionResult(CannonMode.PIG_CANNON, canonicalSnow.above(), "Aligned with 4x9 selector panel at " + panel.toShortString(), panel);
-                }
-                // Check small radius (dx/dz within 3, dy within 2) around canonicalSnow
-                BlockPos bestNearby = null;
-                double bestNearbyDist = Double.MAX_VALUE;
-                for (int dx = -3; dx <= 3; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
-                        for (int dz = -3; dz <= 3; dz++) {
-                            BlockPos checkPos = canonicalSnow.offset(dx, dy, dz);
-                            if (world.hasChunkAt(checkPos) && isSnowLayer(world.getBlockState(checkPos))) {
-                                double d = canonicalSnow.distSqr(checkPos);
-                                if (d < bestNearbyDist) {
-                                    bestNearbyDist = d;
-                                    bestNearby = checkPos;
-                                }
-                            }
-                        }
-                    }
-                }
-                if (bestNearby != null) {
-                    return new DetectionResult(CannonMode.PIG_CANNON, bestNearby, "Aligned with 4x9 selector panel at " + panel.toShortString(), panel);
-                }
-            }
-        }
-
-        // 2. Second attempt: search for a row of snow layers forming the cannon barrel (radius 16)
-        int radius = 16;
-        int minY = Math.max(world.getMinY(), origin.getY() - 8);
-        int maxY = Math.min(world.getMaxY(), origin.getY() + 8);
-
-        List<BlockPos> snowBlocks = new ArrayList<>();
-        for (int y = minY; y <= maxY; y++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    BlockPos p = new BlockPos(origin.getX() + dx, y, origin.getZ() + dz);
-                    if (world.hasChunkAt(p)) {
-                        BlockState s = world.getBlockState(p);
-                        if (isSnowLayer(s)) {
-                            snowBlocks.add(p);
-                        }
-                    }
-                }
-            }
-        }
-
-        if (!snowBlocks.isEmpty()) {
-            BlockPos closest = null;
-            double bestDist = Double.MAX_VALUE;
-            for (BlockPos p : snowBlocks) {
-                double d = origin.distSqr(p);
-                if (d < bestDist) {
-                    bestDist = d;
-                    closest = p;
-                }
-            }
-
-            List<BlockPos> cluster = new ArrayList<>();
-            for (BlockPos p : snowBlocks) {
-                if (Math.abs(p.getX() - closest.getX()) <= 4
-                    && Math.abs(p.getY() - closest.getY()) <= 2
-                    && Math.abs(p.getZ() - closest.getZ()) <= 4) {
-                    cluster.add(p);
-                }
-            }
-
-            // Must have at least 2 snow layers in the cluster to represent a cannon barrel
-            if (cluster.size() >= 2) {
-                int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
-                int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
-                int cy = closest.getY();
-                for (BlockPos p : cluster) {
-                    minX = Math.min(minX, p.getX());
-                    maxX = Math.max(maxX, p.getX());
-                    minZ = Math.min(minZ, p.getZ());
-                    maxZ = Math.max(maxZ, p.getZ());
-                }
-
-                BlockPos leftmostSnow;
-                if (maxZ - minZ > maxX - minX) {
-                    // Row runs along Z axis (e.g. Z = -14 to -11). Leftmost snow layer is maxZ (-11).
-                    leftmostSnow = new BlockPos(closest.getX(), cy, maxZ);
-                } else if (maxX > minX) {
-                    // Row runs along X axis. Leftmost snow layer is maxX.
-                    leftmostSnow = new BlockPos(maxX, cy, closest.getZ());
-                } else {
-                    leftmostSnow = closest;
-                }
-
-                if (leftmostSnow != null && leftmostSnow.getY() > 0) {
-                    return new DetectionResult(CannonMode.PIG_CANNON, leftmostSnow, "Found cannon snow layer row at " + leftmostSnow.toShortString());
-                }
-            }
-        }
-
-        return null;
+    private static boolean isKnownNonLamp(BlockState state) {
+        return state != null && !state.is(Blocks.REDSTONE_LAMP);
     }
 }

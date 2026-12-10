@@ -1,11 +1,14 @@
 package dev.selestor1462.cannonencoder.client.catcher;
 
 import dev.selestor1462.cannonencoder.client.ClientSessionContext;
+import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager;
+import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager.PickResult;
 import dev.selestor1462.cannonencoder.state.ClientStateStore;
 import dev.selestor1462.cannonencoder.state.SessionState;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -53,7 +56,7 @@ public final class CatcherPlacementManager {
         }
 
         BlockPos catcherPos = state.activeCatcherPos();
-        if (catcherPos == null) {
+        if (catcherPos == null || !world.hasChunkAt(catcherPos) || !world.getBlockState(catcherPos).canBeReplaced()) {
             return InteractionResult.PASS;
         }
 
@@ -64,84 +67,54 @@ public final class CatcherPlacementManager {
         AABB box = new AABB(catcherPos).inflate(0.1);
 
         Optional<Vec3> hitOpt = box.clip(eye, reach);
-        if (!hitOpt.isPresent()) {
+        if (hitOpt.isEmpty()) {
             return InteractionResult.PASS;
         }
 
-        // Auto-select or pick Red Stained Glass (or honey/slime)
-        net.minecraft.world.item.Item redGlass = net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS.asItem();
-        held = player.getItemInHand(hand);
-        if (!held.is(redGlass)
-            && !held.is(net.minecraft.world.item.Items.HONEY_BLOCK)
-            && !held.is(net.minecraft.world.item.Items.SLIME_BLOCK)) {
-            boolean picked = dev.selestor1462.cannonencoder.client.picker.BlockPickerManager.selectOrPickCatcherItem(client, true);
-            if (!picked) {
-                player.displayClientMessage(Component.literal("§e[FTL] Missing §fRed Stained Glass§e in inventory to place catcher!"), true);
-                return InteractionResult.FAIL;
-            }
-            held = player.getItemInHand(hand);
-        }
-
-        Vec3 hitVec = hitOpt.get();
-        placeAt(client, player, hand, catcherPos, hitVec);
-        return InteractionResult.SUCCESS;
+        InteractionHand placementHand = selectCatcherHand(client, player, hand);
+        return placementHand != null && placeAt(client, player, placementHand, catcherPos, hitOpt.get())
+            ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     public static boolean placeNow(Minecraft client, Player player, BlockPos catcherPos) {
-        if (client == null || player == null || catcherPos == null || client.gameMode == null) {
+        if (client == null || player == null || catcherPos == null || client.gameMode == null || client.level == null
+            || !client.level.hasChunkAt(catcherPos) || !client.level.getBlockState(catcherPos).canBeReplaced()) {
             return false;
         }
-
-        InteractionHand hand = InteractionHand.MAIN_HAND;
-        ItemStack held = player.getItemInHand(hand);
-        if (!(held.getItem() instanceof BlockItem)) {
-            hand = InteractionHand.OFF_HAND;
-            held = player.getItemInHand(hand);
-        }
-
-        if (!(held.getItem() instanceof BlockItem)) {
-            dev.selestor1462.cannonencoder.client.picker.BlockPickerManager.selectOrPickCatcherItem(client, false);
-            hand = InteractionHand.MAIN_HAND;
-            held = player.getItemInHand(hand);
-        }
-
-        if (!(held.getItem() instanceof BlockItem)) {
-            player.displayClientMessage(Component.literal("§c[FTL] Missing Red Stained Glass in inventory to place the catcher!"), true);
-            return false;
-        }
-
-        placeAt(client, player, hand, catcherPos, Vec3.atCenterOf(catcherPos));
-        return true;
+        InteractionHand hand = selectCatcherHand(client, player, InteractionHand.MAIN_HAND);
+        return hand != null && placeAt(client, player, hand, catcherPos, Vec3.atCenterOf(catcherPos));
     }
 
-    private static void placeAt(Minecraft client, Player player, InteractionHand hand, BlockPos pos, Vec3 hitVec) {
-        if (client.gameMode == null || client.level == null) return;
-        if (player instanceof net.minecraft.client.player.LocalPlayer lp) {
-            Level world = client.level;
-            BlockState targetState = net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS.defaultBlockState();
-            net.minecraft.world.item.Item redGlass = net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS.asItem();
+    private static InteractionHand selectCatcherHand(Minecraft client, Player player, InteractionHand preferred) {
+        if (BlockPickerManager.isCatcherItem(player.getItemInHand(preferred))) return preferred;
+        InteractionHand other = preferred == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        if (BlockPickerManager.isCatcherItem(player.getItemInHand(other))) return other;
 
-            // Check if there is an adjacent existing solid block to place against
-            Direction supportDir = null;
-            for (Direction dir : Direction.values()) {
-                BlockPos neighbor = pos.relative(dir);
-                BlockState nState = world.getBlockState(neighbor);
-                if (!nState.isAir() && !nState.canBeReplaced()) {
-                    supportDir = dir.getOpposite(); // The face of neighbor pointing towards pos
-                    break;
-                }
-            }
-
-            BlockPos clickPos = (supportDir != null) ? pos.relative(supportDir.getOpposite()) : pos;
-            Direction clickFace = (supportDir != null) ? supportDir : Direction.UP;
-            Vec3 clickLocation = (supportDir != null) ? Vec3.atCenterOf(clickPos) : hitVec;
-
-            // Apply Servux / Carpet Accurate Block Placement protocol
-            Vec3 finalHitVec = dev.selestor1462.cannonencoder.client.easyplace.EasyPlaceManager.applyServuxProtocol(pos, targetState, clickLocation);
-            BlockHitResult hit = new BlockHitResult(finalHitVec, clickFace, clickPos, false);
-            client.gameMode.useItemOn(lp, hand, hit);
-            player.swing(hand);
-            player.displayClientMessage(Component.literal("§a[FTL] Placed catcher block at " + pos.toShortString() + "!"), true);
+        PickResult result = BlockPickerManager.selectOrPickCatcherItem(client, false);
+        if (result == PickResult.SELECTED) {
+            return BlockPickerManager.isCatcherItem(player.getMainHandItem()) ? InteractionHand.MAIN_HAND : null;
         }
+        player.displayClientMessage(Component.translatable(result == PickResult.HOTBAR_FULL
+            ? "cannoncalculator.gui.pick_hotbar_full" : "cannoncalculator.gui.catcher_missing"), true);
+        return null;
+    }
+
+    private static boolean placeAt(Minecraft client, Player player, InteractionHand hand, BlockPos pos, Vec3 hitVec) {
+        if (client.gameMode == null || client.level == null || !(player instanceof LocalPlayer localPlayer)) return false;
+        BlockHitResult hit = new BlockHitResult(hitVec, Direction.UP, pos, false);
+        for (Direction dir : Direction.values()) {
+            BlockPos neighbor = pos.relative(dir);
+            BlockState state = client.level.getBlockState(neighbor);
+            if (!state.isAir() && !state.canBeReplaced()) {
+                Direction face = dir.getOpposite();
+                Vec3 faceCenter = Vec3.atCenterOf(neighbor).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+                hit = new BlockHitResult(faceCenter, face, neighbor, false);
+                break;
+            }
+        }
+        if (!client.gameMode.useItemOn(localPlayer, hand, hit).consumesAction()) return false;
+        localPlayer.swing(hand);
+        player.displayClientMessage(Component.literal("§a[FTL] Placed catcher block at " + pos.toShortString() + "!"), true);
+        return true;
     }
 }

@@ -167,7 +167,7 @@ public final class PigCannonScreen extends Screen {
             if (this.currentMode == CannonMode.FTL_PEARL_CANNON) {
                 this.selectedLevel = (cachedSelectedLevel >= 0) ? cachedSelectedLevel : Math.max(0, Math.min(3, state.ftlSelectedRow()));
                 this.selectedColumn = (cachedSelectedCol >= 0) ? cachedSelectedCol : Math.max(0, Math.min(8, state.ftlSelectedCol()));
-                if (!cachedFtlResults.isEmpty()) {
+                if (state.ftlCalculation() != null && cachedFtlResults.contains(state.ftlCalculation())) {
                     this.ftlResults = new ArrayList<>(cachedFtlResults);
                     this.currentResultIndex = Math.min(cachedResultIndex, this.ftlResults.size() - 1);
                     this.tableScrollOffset = cachedTableScroll;
@@ -526,7 +526,7 @@ public final class PigCannonScreen extends Screen {
             if (isFtl) {
                 this.selectedLevel = Math.max(0, Math.min(3, state.ftlSelectedRow()));
                 this.selectedColumn = Math.max(0, Math.min(8, state.ftlSelectedCol()));
-                if (!cachedFtlResults.isEmpty()) {
+                if (state.ftlCalculation() != null && cachedFtlResults.contains(state.ftlCalculation())) {
                     this.ftlResults = new ArrayList<>(cachedFtlResults);
                     this.currentResultIndex = Math.min(cachedResultIndex, this.ftlResults.size() - 1);
                     this.tableScrollOffset = cachedTableScroll;
@@ -663,12 +663,10 @@ public final class PigCannonScreen extends Screen {
     private void updateAnchorTooltip(AnchorState anchor) {
         if (this.setAnchorBtn == null) return;
         String modeName = (this.currentMode == CannonMode.FTL_PEARL_CANNON) ? "firing lever" : "4x9 selector panel";
-        String customTip = (this.currentMode == CannonMode.FTL_PEARL_CANNON)
-            ? "(Custom cannons without a lever can be set via /cannon anchor set <x> <z>)"
-            : "(Custom cannons can be set via /cannon anchor set <x> <z>)";
-        if (anchor != null && anchor.pos() != null && anchor.pos().getY() > 0) {
+        String customTip = "Manually set a custom anchor with /cannon anchor set <x> <y> <z>.";
+        if (anchor != null) {
             String originLabel = (this.currentMode == CannonMode.FTL_PEARL_CANNON) ? "Pearl Origin" : "Launch Origin";
-            String tip = "⚓ Auto Anchor (" + originLabel + ": X=" + anchor.pos().getX() + ", Z=" + anchor.pos().getZ() + ")\n"
+            String tip = "⚓ Auto Anchor (" + originLabel + ": " + anchor.pos().toShortString() + ")\n"
                 + "§7Click to auto-detect nearby " + modeName + ".\n"
                 + "§8" + customTip;
             this.setAnchorBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tip)));
@@ -685,16 +683,14 @@ public final class PigCannonScreen extends Screen {
         Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
         if (sessionContext.isEmpty()) return;
 
-        // Strictly detect anchor for the currently selected mode
-        AutoAnchorDetector.DetectionResult autoDet = (this.currentMode == CannonMode.FTL_PEARL_CANNON)
-            ? AutoAnchorDetector.detectFtlAnchor(this.minecraft.level, this.minecraft.player.blockPosition())
-            : AutoAnchorDetector.detectPigCannonAnchor(this.minecraft.level, this.minecraft.player.blockPosition());
+        SessionState state = this.stateStore.get(sessionContext.get().environmentKey());
+        AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectAnchor(
+            this.minecraft.level, this.minecraft.player.blockPosition(), this.currentMode
+        );
 
-        if (autoDet == null || autoDet.pos() == null || autoDet.pos().getY() <= 0) {
-            String structureTip = (this.currentMode == CannonMode.FTL_PEARL_CANNON)
-                ? "firing lever (with sign)"
-                : "snow layers";
-            this.statusMessage = "§c✖ Failed to find " + this.currentMode.displayName() + " anchor nearby! Stand near " + structureTip + " (or set via /cannon anchor set <x> <z>).";
+        if (autoDet == null) {
+            this.statusMessage = "§cCould not verify a unique " + this.currentMode.displayName()
+                + " anchor. Use /cannon anchor set <x> <y> <z> for a custom anchor.";
             if (this.minecraft.player != null) {
                 this.minecraft.player.displayClientMessage(Component.translatable("cannoncalculator.gui.auto_anchor_failed", this.currentMode.displayName()), true);
             }
@@ -702,23 +698,27 @@ public final class PigCannonScreen extends Screen {
         }
 
         BlockPos targetPos = autoDet.pos();
-        String desc = autoDet.description();
 
         String tmplId = (this.currentMode == CannonMode.FTL_PEARL_CANNON) ? TemplateRegistry.FTL_836_DEFAULT : TemplateRegistry.CANNON_V1_DEFAULT;
         AnchorState anchor = new AnchorState(targetPos, sessionContext.get().dimensionId(), tmplId, autoDet.panelPos());
 
-        SessionState state = this.stateStore.get(sessionContext.get().environmentKey());
         SessionState updated = (this.currentMode == CannonMode.FTL_PEARL_CANNON)
             ? state.withFtlAnchor(anchor)
             : state.withAnchor(anchor);
 
         this.stateStore.set(sessionContext.get().environmentKey(), updated);
-        this.statusMessage = "§a✔ Auto-detected " + this.currentMode.displayName() + " Anchor at X=" + targetPos.getX() + ", Y=" + targetPos.getY() + ", Z=" + targetPos.getZ() + " (" + desc + ")!";
+        if (this.currentMode == CannonMode.FTL_PEARL_CANNON && updated.ftlCalculation() == null) {
+            this.ftlResults.clear();
+            cachedFtlResults.clear();
+            this.currentResultIndex = -1;
+            this.tableScrollOffset = 0;
+        }
+        this.onApplyHighlight();
+        this.statusMessage = "§a✔ Verified " + this.currentMode.displayName() + " anchor at " + targetPos.toShortString();
         if (this.minecraft.player != null) {
             this.minecraft.player.displayClientMessage(Component.translatable("cannoncalculator.gui.auto_anchor_success", this.currentMode.displayName()), true);
         }
         updateAnchorTooltip(anchor);
-        this.onApplyHighlight();
     }
 
     private void onCalculate() {
@@ -731,9 +731,26 @@ public final class PigCannonScreen extends Screen {
         try {
             double destX = Double.parseDouble(this.destXBox.getValue().trim());
             double destZ = Double.parseDouble(this.destZBox.getValue().trim());
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey());
+            ClientSessionContext context = sessionContext.get();
+            SessionState state = this.stateStore.get(context.environmentKey());
+            boolean ftl = this.currentMode == CannonMode.FTL_PEARL_CANNON;
+            AnchorState anchor = state.effectiveAnchor(this.currentMode);
+            if (anchor == null || !anchor.dimensionId().equals(context.dimensionId())) {
+                AutoAnchorDetector.DetectionResult detected = AutoAnchorDetector.detectAnchor(
+                    this.minecraft.level, this.minecraft.player == null ? null : this.minecraft.player.blockPosition(), this.currentMode
+                );
+                if (detected == null) {
+                    this.statusMessage = "§cCould not verify a unique " + this.currentMode.displayName()
+                        + " anchor. Use /cannon anchor set <x> <y> <z> for a custom anchor.";
+                    return;
+                }
+                String templateId = ftl ? TemplateRegistry.FTL_836_DEFAULT : TemplateRegistry.CANNON_V1_DEFAULT;
+                anchor = new AnchorState(detected.pos(), context.dimensionId(), templateId, detected.panelPos());
+                state = ftl ? state.withFtlAnchor(anchor) : state.withAnchor(anchor);
+                this.stateStore.set(context.environmentKey(), state);
+            }
 
-            if (this.currentMode == CannonMode.FTL_PEARL_CANNON) {
+            if (ftl) {
                 if (this.cannonSize != 6688 && this.cannonSize != 3344 && this.cannonSize != 1672) {
                     this.cannonSize = 6688;
                 }
@@ -757,21 +774,6 @@ public final class PigCannonScreen extends Screen {
                     if (this.maxTntBox != null) this.maxTntBox.setValue(String.valueOf(maxTnt));
                 }
 
-                AnchorState anchor = state.effectiveAnchor(CannonMode.FTL_PEARL_CANNON);
-                if ((anchor == null || anchor.pos().getY() <= 0) && this.minecraft.player != null && this.minecraft.level != null) {
-                    AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectFtlAnchor(
-                        this.minecraft.level, this.minecraft.player.blockPosition()
-                    );
-                    if (autoDet != null && autoDet.pos().getY() > 0) {
-                        anchor = new AnchorState(autoDet.pos(), sessionContext.get().dimensionId(), TemplateRegistry.FTL_836_DEFAULT, autoDet.panelPos());
-                        state = state.withFtlAnchor(anchor);
-                        this.stateStore.set(sessionContext.get().environmentKey(), state);
-                    }
-                }
-                if (anchor == null || anchor.pos().getY() <= 0) {
-                    this.statusMessage = "§cFailed to find FTL Anchor! Stand near lever & click '⚓ Anchor'.";
-                    return;
-                }
                 double pearlX = anchor.pos().getX() + 0.51;
                 double pearlZ = anchor.pos().getZ() + 0.51;
 
@@ -822,22 +824,6 @@ public final class PigCannonScreen extends Screen {
                 cachedDestX = this.destXBox.getValue();
                 cachedDestZ = this.destZBox.getValue();
 
-                AnchorState anchor = state.effectiveAnchor(CannonMode.PIG_CANNON);
-                if ((anchor == null || anchor.pos().getY() <= 0) && this.minecraft.player != null && this.minecraft.level != null) {
-                    AutoAnchorDetector.DetectionResult autoDet = AutoAnchorDetector.detectPigCannonAnchor(
-                        this.minecraft.level, this.minecraft.player.blockPosition()
-                    );
-                    if (autoDet != null && autoDet.pos().getY() > 0) {
-                        anchor = new AnchorState(autoDet.pos(), sessionContext.get().dimensionId(), TemplateRegistry.CANNON_V1_DEFAULT, autoDet.panelPos());
-                        state = state.withAnchor(anchor);
-                        this.stateStore.set(sessionContext.get().environmentKey(), state);
-                    }
-                }
-                if (anchor == null || anchor.pos().getY() <= 0) {
-                    this.statusMessage = "§cFailed to find Pig Cannon Anchor! Stand near selector panel & click '⚓ Anchor'.";
-                    return;
-                }
-
                 int initX = anchor.pos().getX();
                 int initZ = anchor.pos().getZ();
 
@@ -863,7 +849,7 @@ public final class PigCannonScreen extends Screen {
                 int totalTicks = result.straightAccelFirst() + result.straightAccelSecond() + result.diagonalAccelThird() + result.diagonalAccelFourth() + result.directionCode();
                 double minutes = totalTicks / 1200.0;
                 this.statusMessage = String.format(java.util.Locale.ROOT,
-                    "§aCalculated! Origin: [%d, %d] | Land: [%d, %d] | Time: %dt (~%.1fm) | Dir: %d",
+                    "§aCalculated! Origin: [%d, %d] | Land: [%d, %d] | Time to charge: %dt (~%.1fm) | Dir: %d",
                     result.initX(), result.initZ(), result.landingX(), result.landingZ(), totalTicks, minutes, result.directionCode());
             }
         } catch (NumberFormatException e) {
@@ -1718,7 +1704,7 @@ public final class PigCannonScreen extends Screen {
             int totalTicks = calc.straightAccelFirst() + calc.straightAccelSecond() + calc.diagonalAccelThird() + calc.diagonalAccelFourth() + calc.directionCode();
             double minutes = totalTicks / 1200.0;
 
-            graphics.drawString(this.font, Component.literal("§7Dir: §e" + calc.directionCode() + "   §6Time: §e" + totalTicks + "t §7(~§f" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + "§7)"), x + 4, y + 16, 0xFFDDDDDD);
+            graphics.drawString(this.font, Component.literal("§7Dir: §e" + calc.directionCode() + "   §6Time to charge: §e" + totalTicks + "t §7(~§f" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + "§7)"), x + 4, y + 16, 0xFFDDDDDD);
             graphics.drawString(this.font, Component.literal("§71st: §b" + calc.straightAccelFirst() + "     §72nd: §a" + calc.straightAccelSecond()), x + 4, y + 27, 0xFFDDDDDD);
             graphics.drawString(this.font, Component.literal("§73rd: §e" + calc.diagonalAccelThird() + " §74th: §6" + calc.diagonalAccelFourth()), x + 4, y + 38, 0xFFDDDDDD);
             graphics.drawString(this.font, Component.literal("§7Anchor: §f" + calc.initX() + ", " + calc.initZ() + "  §7Dest: §f" + calc.destX() + ", " + calc.destZ()), x + 4, y + 49, 0xFFAAAAAA);
@@ -1728,7 +1714,7 @@ public final class PigCannonScreen extends Screen {
             int totalTicks = calc.straightAccelFirst() + calc.straightAccelSecond() + calc.diagonalAccelThird() + calc.diagonalAccelFourth() + calc.directionCode();
             double minutes = totalTicks / 1200.0;
             graphics.drawString(this.font, Component.literal("§7Dir: §e" + calc.directionCode() + " §7| Land: §a[" + calc.landingX() + ", " + calc.landingZ() + "]"), x + 4, y + 16, 0xFFDDDDDD);
-            graphics.drawString(this.font, Component.literal("§6Time: §e" + totalTicks + "t §7(~" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + ")"), x + 4, y + 27, 0xFFDDDDDD);
+            graphics.drawString(this.font, Component.literal("§6Time to charge: §e" + totalTicks + "t §7(~" + String.format(java.util.Locale.ROOT, "%.1fm", minutes) + ")"), x + 4, y + 27, 0xFFDDDDDD);
         } else {
         graphics.drawCenteredString(this.font, Component.translatable("cannoncalculator.gui.none"), x + width / 2, y + h / 2 - 4, 0xFF888888);
         }

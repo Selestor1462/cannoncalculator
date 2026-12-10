@@ -10,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class FtlPearlCannonTemplate {
@@ -34,14 +33,14 @@ public final class FtlPearlCannonTemplate {
 
     public HighlightPlan resolve(BlockPos anchor, FtlCalculationResult calculation, int level, int column, BlockPos knownPanelPos) {
         List<HighlightedBlock> blocks = new ArrayList<>();
-        if (anchor == null || anchor.getY() <= 0) {
+        if (anchor == null) {
             return new HighlightPlan(this.id, 0, blocks, level, column);
         }
 
         int clampedLevel = Math.max(0, Math.min(3, level));
         int clampedCol = Math.max(0, Math.min(8, column));
 
-        BlockPos panel = (knownPanelPos != null && knownPanelPos.getY() > 0) ? knownPanelPos : findFtlLampPanel(anchor);
+        BlockPos panel = knownPanelPos;
         BlockPos baseAnchor = resolveBaseAnchor(anchor, panel);
         int cannonBaseRailY = resolveCannonBaseY(anchor, panel);
 
@@ -59,7 +58,7 @@ public final class FtlPearlCannonTemplate {
             ));
         }
 
-        if (calculation == null || baseAnchor == null || baseAnchor.getY() <= 0 || cannonBaseRailY <= 0) {
+        if (calculation == null) {
             return new HighlightPlan(this.id, 0, blocks, level, column);
         }
 
@@ -206,90 +205,6 @@ public final class FtlPearlCannonTemplate {
         return dev.selestor1462.cannonencoder.client.WorldHighlightRenderer.findObstacleGroundY(world, x, startY, z);
     }
 
-    private static BlockPos cachedFtlAnchor = null;
-    private static BlockPos cachedFtlPanel = null;
-    private static long lastFtlPanelSearch = 0;
-
-    public static synchronized BlockPos findFtlLampPanel(BlockPos anchor) {
-        if (anchor == null) return null;
-        long now = System.currentTimeMillis();
-        if (cachedFtlPanel != null && anchor.equals(cachedFtlAnchor) && (now - lastFtlPanelSearch < 5000)) {
-            return cachedFtlPanel;
-        }
-
-        Minecraft client = Minecraft.getInstance();
-        if (client == null || client.level == null) {
-            return cachedFtlPanel;
-        }
-        Level world = client.level;
-        cachedFtlAnchor = anchor;
-        lastFtlPanelSearch = now;
-
-        // Check if anchor itself is part of the lamp panel
-        if (world.hasChunkAt(anchor) && world.getBlockState(anchor).is(Blocks.REDSTONE_LAMP)) {
-            BlockPos bl = traceLampPanelBottomLeft(world, anchor);
-            if (bl != null) {
-                cachedFtlPanel = bl;
-                return bl;
-            }
-        }
-
-        // Fast search in immediate vicinity only (radius 16, within +-6 Y)
-        int originY = anchor.getY();
-        for (int dy = -6; dy <= 6; dy++) {
-            int y = originY + dy;
-            if (y < world.getMinY() || y >= world.getMaxY()) continue;
-            for (int dx = -16; dx <= 16; dx++) {
-                for (int dz = -16; dz <= 16; dz++) {
-                    BlockPos p = new BlockPos(anchor.getX() + dx, y, anchor.getZ() + dz);
-                    if (world.hasChunkAt(p) && world.getBlockState(p).is(Blocks.REDSTONE_LAMP)) {
-                        BlockPos bl = traceLampPanelBottomLeft(world, p);
-                        if (bl != null) {
-                            cachedFtlPanel = bl;
-                            return bl;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (cachedFtlPanel != null) {
-            return cachedFtlPanel;
-        }
-        return null;
-    }
-
-    private static BlockPos traceLampPanelBottomLeft(Level world, BlockPos p) {
-        BlockPos bottom = p;
-        while (world.getBlockState(bottom.below()).is(Blocks.REDSTONE_LAMP)) {
-            bottom = bottom.below();
-        }
-        while (world.getBlockState(bottom.west()).is(Blocks.REDSTONE_LAMP)) {
-            bottom = bottom.west();
-        }
-        while (world.getBlockState(bottom.north()).is(Blocks.REDSTONE_LAMP)) {
-            bottom = bottom.north();
-        }
-        int widthX = 0;
-        while (world.getBlockState(bottom.offset(widthX, 0, 0)).is(Blocks.REDSTONE_LAMP)) {
-            widthX++;
-        }
-        int widthZ = 0;
-        while (world.getBlockState(bottom.offset(0, 0, widthZ)).is(Blocks.REDSTONE_LAMP)) {
-            widthZ++;
-        }
-        int height = 0;
-        while (world.getBlockState(bottom.offset(0, height, 0)).is(Blocks.REDSTONE_LAMP)) {
-            height++;
-        }
-        int width = Math.max(widthX, widthZ);
-        // The selector matrix is 9 columns wide and 4 rows high
-        if (width >= 4 && height >= 3) {
-            return bottom;
-        }
-        return null;
-    }
-
     public static boolean isOptionalBit(int bitIndex) {
         // Red big bits (8: value 4, 9: value 2) and Light Blue big bits (27: value 4, 28: value 2)
         return bitIndex == 8 || bitIndex == 9 || bitIndex == 27 || bitIndex == 28;
@@ -310,35 +225,12 @@ public final class FtlPearlCannonTemplate {
         return true;
     }
 
-    public static BlockPos resolveBaseAnchor(BlockPos anchor) {
-        return resolveBaseAnchor(anchor, null);
-    }
-
     public static BlockPos resolveBaseAnchor(BlockPos anchor, BlockPos knownPanelPos) {
-        if (knownPanelPos != null && knownPanelPos.getY() > 0) return knownPanelPos;
-        BlockPos panel = findFtlLampPanel(anchor);
-        if (panel != null && panel.getY() > 0) return panel;
-        if (anchor != null && anchor.getY() > 0) return anchor;
-        Minecraft client = Minecraft.getInstance();
-        BlockPos playerPos = (client != null && client.player != null) ? client.player.blockPosition() : null;
-        if (playerPos != null && playerPos.getY() > 0) return playerPos;
-        return null;
-    }
-
-    public static int resolveCannonBaseY(BlockPos anchor) {
-        return resolveCannonBaseY(anchor, null);
+        return knownPanelPos != null ? knownPanelPos : anchor;
     }
 
     public static int resolveCannonBaseY(BlockPos anchor, BlockPos knownPanelPos) {
-        BlockPos panel = (knownPanelPos != null && knownPanelPos.getY() > 0) ? knownPanelPos : findFtlLampPanel(anchor);
-        if (panel != null) {
-            return panel.getY() - 24;
-        }
-        Minecraft client = Minecraft.getInstance();
-        BlockPos playerPos = (client != null && client.player != null) ? client.player.blockPosition() : null;
-        BlockPos baseAnchor = (anchor != null) ? anchor : ((playerPos != null) ? playerPos : new BlockPos(0, 128, 0));
-        int refY = (baseAnchor.getY() < 64 && playerPos != null && playerPos.getY() >= 64) ? playerPos.getY() : baseAnchor.getY();
-        return (refY >= 100) ? (refY - 24) : 104;
+        return resolveBaseAnchor(anchor, knownPanelPos).getY() - 24;
     }
 
     private BlockPos toWorldPos(BlockPos anchor, int relX, int targetY, int relZ) {

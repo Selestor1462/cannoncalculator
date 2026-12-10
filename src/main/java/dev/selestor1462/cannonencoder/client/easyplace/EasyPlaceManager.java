@@ -1,9 +1,11 @@
 package dev.selestor1462.cannonencoder.client.easyplace;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.selestor1462.cannonencoder.client.ClientSessionContext;
 import dev.selestor1462.cannonencoder.client.HighlightManager;
 import dev.selestor1462.cannonencoder.client.WorldHighlightRenderer;
 import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager;
+import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager.PickResult;
 import dev.selestor1462.cannonencoder.template.HighlightPlan;
 import dev.selestor1462.cannonencoder.template.HighlightType;
 import dev.selestor1462.cannonencoder.template.HighlightedBlock;
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -28,6 +31,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -41,7 +45,6 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -69,12 +72,15 @@ public final class EasyPlaceManager {
     private final List<PositionCache> positionCache = new ArrayList<>();
     private long lastPlaceTimeNano = 0L;
     private long lastCancelMessageTimeNano = 0L;
-    private boolean isPlacing = false;
+    private ActivePlacement activePlacement;
     private static volatile boolean isPlacingActive = false;
     // 200ms per block position cooldown (matches Litematica EASY_PLACE_POSITION_CACHE)
     private static final long COOLDOWN_NANO = 200_000_000L;
     // 25ms throttle between actions for fast and responsive placement
     private static final long THROTTLE_NANO = 25_000_000L;
+    private static final double HIT_DISTANCE_EPSILON = 1.0e-6;
+
+    private record ActivePlacement(BlockPos pos, Item item) {}
 
     public EasyPlaceManager(HighlightManager highlightManager, BlockPickerManager pickerManager) {
         this.highlightManager = highlightManager;
@@ -86,7 +92,9 @@ public final class EasyPlaceManager {
         long now = System.nanoTime();
         if (now - this.lastCancelMessageTimeNano > 400_000_000L) {
             this.lastCancelMessageTimeNano = now;
-            player.displayClientMessage(Component.translatable("cannoncalculator.gui.easyplace_prevented"), true);
+            if (player instanceof net.minecraft.client.player.LocalPlayer localPlayer) {
+                localPlayer.displayClientMessage(Component.translatable("cannoncalculator.gui.easyplace_prevented"), true);
+            }
         }
     }
 
@@ -100,8 +108,7 @@ public final class EasyPlaceManager {
     }
 
     public static boolean isPlaceableHighlight(HighlightType type) {
-        return type != HighlightType.SELECTED_LAMP
-            && type != HighlightType.STAINED_GLASS;
+        return type != HighlightType.SELECTED_LAMP;
     }
 
     public boolean isEnabled() {
@@ -132,38 +139,46 @@ public final class EasyPlaceManager {
 
         // Mod EasyPlace is completely off / idle if no encoding is currently rendering
         Optional<ClientSessionContext> session = ClientSessionContext.resolve(client);
-        List<HighlightedBlock> blocks = session.map(this.highlightManager::visibleHighlights)
-            .filter(b -> !b.isEmpty())
-            .orElseGet(() -> (this.highlightManager.activePlan() != null && this.highlightManager.isVisible()) ? this.highlightManager.activePlan().blocks() : List.of());
+        List<HighlightedBlock> blocks = session.map(this.highlightManager::visibleHighlights).orElseGet(List::of);
         if (blocks.isEmpty()) {
             return;
         }
 
-        if (client.options.keyUse.isDown()) {
-            tryEasyPlace(client);
-            while (client.options.keyUse.consumeClick()) {
-                // Drain clicks to prevent duplicate vanilla interactions
+        boolean isDown = client.options.keyUse.isDown();
+        boolean hadClick = false;
+        while (client.options.keyUse.consumeClick()) {
+            hadClick = true;
+        }
+        if (isDown || hadClick) {
+            boolean handled = tryEasyPlace(client);
+            if (!handled && hadClick && !isDown) {
+                long now = System.nanoTime();
+                if (now - this.lastPlaceTimeNano >= 100_000_000L) {
+                    InputConstants.Key key = InputConstants.getKey(client.options.keyUse.saveString());
+                    if (key != InputConstants.UNKNOWN) {
+                        KeyMapping.click(key);
+                    }
+                }
             }
         }
     }
 
     private InteractionResult onUseBlock(Player player, Level world, InteractionHand hand, BlockHitResult hitResult) {
-        if (this.isPlacing) {
+        if (!world.isClientSide() || !this.isEnabled() || player == null || hitResult == null) {
             return InteractionResult.PASS;
         }
 
-        if (!world.isClientSide() || !this.isEnabled() || player == null || hitResult == null) {
-            return InteractionResult.PASS;
+        if (this.activePlacement != null) {
+            ItemStack held = player.getItemInHand(hand);
+            return hand == InteractionHand.MAIN_HAND && held.is(this.activePlacement.item())
+                && this.activePlacement.pos().equals(placementPosition(player, world, hand, held, hitResult))
+                ? InteractionResult.PASS : InteractionResult.FAIL;
         }
 
         // If EasyPlace recently placed a block, cancel vanilla's duplicate right-click event
         long now = System.nanoTime();
         if (now - this.lastPlaceTimeNano < 100_000_000L) {
             return InteractionResult.FAIL;
-        }
-
-        if (!this.isPlacementRestriction()) {
-            return InteractionResult.PASS;
         }
 
         // 1. If player is not holding a block in this hand, allow normal interaction
@@ -182,21 +197,19 @@ public final class EasyPlaceManager {
         // 3. Resolve active encoding highlights
         Minecraft client = Minecraft.getInstance();
         Optional<ClientSessionContext> session = ClientSessionContext.resolve(client);
-        List<HighlightedBlock> visible = session.map(this.highlightManager::visibleHighlights)
-            .filter(b -> !b.isEmpty())
-            .orElseGet(() -> (this.highlightManager.activePlan() != null && this.highlightManager.isVisible()) ? this.highlightManager.activePlan().blocks() : List.of());
+        List<HighlightedBlock> visible = session.map(this.highlightManager::visibleHighlights).orElseGet(List::of);
         if (visible.isEmpty()) {
             return InteractionResult.PASS;
         }
 
         // 4. Calculate where the block would be placed
-        BlockPos targetPlacePos = clickedState.canBeReplaced() ? clickedPos : clickedPos.relative(hitResult.getDirection());
+        BlockPos targetPlacePos = placementPosition(player, world, hand, held, hitResult);
 
         // 5. Check if targetPlacePos matches any planned ghost block
         HighlightedBlock matchingPlan = null;
         for (HighlightedBlock hb : visible) {
             BlockPos pos = WorldHighlightRenderer.resolveEffectivePos(world, hb);
-            if (pos.equals(targetPlacePos)) {
+            if (isPlaceableHighlight(hb.type()) && pos.equals(targetPlacePos)) {
                 matchingPlan = hb;
                 break;
             }
@@ -204,7 +217,7 @@ public final class EasyPlaceManager {
 
         // When EasyPlace is enabled: do NOT allow placing extra blocks if aiming against or near the cannon!
         if (matchingPlan == null || WorldHighlightRenderer.isBlockSatisfied(world, matchingPlan)) {
-            boolean nearCannon = isNearCannonStructure(world, clickedPos, targetPlacePos, visible);
+            boolean nearCannon = this.isPlacementRestriction() && isNearCannonStructure(world, clickedPos, targetPlacePos, visible);
             if (nearCannon) {
                 sendCancelMessage(player);
                 return InteractionResult.FAIL;
@@ -212,19 +225,8 @@ public final class EasyPlaceManager {
             return InteractionResult.PASS;
         }
 
-        // The position is an unsatisfied ghost block!
-        // Verify held item matches required item
-        Item req = BlockPickerManager.resolveRequiredItem(matchingPlan);
-        boolean itemMatches = (req != null && req != Items.AIR && isMatchingItem(matchingPlan, held, req));
-
-        if (!itemMatches) {
-            // Placement restriction: prevent placing wrong block type into ghost outline
-            sendCancelMessage(player);
-            return InteractionResult.FAIL;
-        }
-
-        // Held item is correct for this ghost block. Try placing via EasyPlace to ensure accurate orientation/protocol.
-        if (tryEasyPlace(client)) {
+        // Route through EasyPlace so item selection, placement and feedback use the same target.
+        if (tryEasyPlace(client, targetPlacePos, hitResult)) {
             return InteractionResult.SUCCESS;
         }
 
@@ -234,6 +236,10 @@ public final class EasyPlaceManager {
     }
 
     public boolean tryEasyPlace(Minecraft client) {
+        return tryEasyPlace(client, null, client.hitResult);
+    }
+
+    private boolean tryEasyPlace(Minecraft client, BlockPos requestedPos, HitResult vanillaHit) {
         long now = System.nanoTime();
         if (now - this.lastPlaceTimeNano < THROTTLE_NANO) {
             return false;
@@ -249,13 +255,11 @@ public final class EasyPlaceManager {
         cleanExpiredPositions(now);
 
         Optional<ClientSessionContext> session = ClientSessionContext.resolve(client);
-        List<HighlightedBlock> blocks = session.map(this.highlightManager::visibleHighlights)
-            .filter(b -> !b.isEmpty())
-            .orElseGet(() -> (this.highlightManager.activePlan() != null && this.highlightManager.isVisible()) ? this.highlightManager.activePlan().blocks() : List.of());
+        List<HighlightedBlock> blocks = session.map(this.highlightManager::visibleHighlights).orElseGet(List::of);
         if (blocks.isEmpty()) return false;
 
         // If crosshair is aiming directly at a placed Note Block and player is not sneaking, let them click it
-        if (client.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
+        if (vanillaHit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
             if (world.getBlockState(bhr.getBlockPos()).is(Blocks.NOTE_BLOCK) && !player.isShiftKeyDown()) {
                 return false;
             }
@@ -266,47 +270,47 @@ public final class EasyPlaceManager {
         Vec3 look = player.getViewVector(1.0f);
         Vec3 end = eye.add(look.scale(maxReach));
 
-        EasyPlaceCandidate candidate = findBestCandidate(world, blocks, eye, end, client.hitResult, client);
-        if (candidate == null) {
+        EasyPlaceCandidate candidate = findBestCandidate(world, blocks, eye, end, vanillaHit, requestedPos);
+        if (candidate == null || isPositionCached(candidate.pos())) {
             return false;
         }
 
         HighlightedBlock target = candidate.block();
         BlockPos targetPos = candidate.pos();
-        BlockHitResult clickHit = candidate.clickHit();
-        Item requiredItem = candidate.requiredItem();
+        BlockHitResult clickHit = resolveClickHitResult(world, targetPos, vanillaHit, target);
+        if (clickHit == null) return false;
+        Item requiredItem = BlockPickerManager.resolveRequiredItem(target);
+        if (requiredItem == Items.AIR) return false;
 
-        // Auto-select or pick required item
-        boolean hasItem;
-        if (target.type() == HighlightType.CATCHER_BLOCK) {
-            hasItem = BlockPickerManager.selectOrPickCatcherItem(client, false);
-            requiredItem = player.getMainHandItem().getItem();
-        } else {
-            hasItem = BlockPickerManager.selectOrPickItem(client, requiredItem, false);
-        }
-
-        if (!hasItem) {
-            player.displayClientMessage(Component.translatable("cannoncalculator.gui.easyplace_missing", requiredItem.getName(requiredItem.getDefaultInstance()).getString()), true);
-            return false;
+        PickResult pick = BlockPickerManager.selectOrPickPlacementItem(client, target.type(), requiredItem, false);
+        if (pick != PickResult.SELECTED) {
+            player.displayClientMessage(pick == PickResult.HOTBAR_FULL
+                ? Component.translatable("cannoncalculator.gui.pick_hotbar_full")
+                : Component.translatable("cannoncalculator.gui.easyplace_missing",
+                    BlockPickerManager.placementItemName(target.type(), requiredItem)), true);
+            return true;
         }
 
         // Verify carried item matches required item
         ItemStack held = player.getMainHandItem();
-        if (!isMatchingItem(target, held, requiredItem)) {
+        if (!BlockPickerManager.matchesPlacementItem(target.type(), held, requiredItem)) {
             return false;
         }
 
-        // Make sure the server knows our carried hotbar slot immediately
+        // Apply Accurate Block Placement protocol (Servux V3 / Carpet V2)
+        Vec3 finalHitVec = switch (target.type()) {
+            case GLASS, STAINED_GLASS, CATCHER_BLOCK, GRAY_CARPET -> clickHit.getLocation();
+            default -> applyServuxProtocol(targetPos, WorldHighlightRenderer.resolveBlockState(target), clickHit.getLocation());
+        };
+        BlockHitResult finalHit = new BlockHitResult(finalHitVec, clickHit.getDirection(), clickHit.getBlockPos(), false);
+        if (!targetPos.equals(placementPosition(player, world, InteractionHand.MAIN_HAND, held, finalHit))) {
+            return true;
+        }
+
+        // Send the selected hotbar slot before the placement.
         if (player.connection != null) {
             player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
         }
-
-        Minecraft mc = Minecraft.getInstance();
-        BlockState targetState = WorldHighlightRenderer.resolveBlockState(target);
-
-        // Apply Accurate Block Placement protocol (Servux V3 / Carpet V2)
-        Vec3 finalHitVec = applyServuxProtocol(targetPos, targetState, clickHit.getLocation());
-        BlockHitResult finalHit = new BlockHitResult(finalHitVec, clickHit.getDirection(), clickHit.getBlockPos(), false);
 
         // Fake sneak state if placing against interactive blocks (NoteBlock, Repeater, etc.)
         boolean wasSneaking = player.isShiftKeyDown();
@@ -315,13 +319,13 @@ public final class EasyPlaceManager {
             player.setShiftKeyDown(true);
         }
 
-        this.isPlacing = true;
+        this.activePlacement = new ActivePlacement(targetPos, held.getItem());
         isPlacingActive = true;
         InteractionResult result;
         try {
             result = gameMode.useItemOn(player, InteractionHand.MAIN_HAND, finalHit);
         } finally {
-            this.isPlacing = false;
+            this.activePlacement = null;
             isPlacingActive = false;
             if (needSneak) {
                 player.setShiftKeyDown(wasSneaking);
@@ -338,12 +342,13 @@ public final class EasyPlaceManager {
         return false;
     }
 
-    private static boolean isMatchingItem(HighlightedBlock target, ItemStack stack, Item requiredItem) {
-        if (stack == null || stack.isEmpty()) return false;
-        if (target != null && target.type() == HighlightType.CATCHER_BLOCK) {
-            return stack.is(requiredItem) || stack.is(Items.HONEY_BLOCK) || stack.is(Items.SLIME_BLOCK);
+    private static BlockPos placementPosition(Player player, Level world, InteractionHand hand, ItemStack stack,
+                                               BlockHitResult hit) {
+        if (stack.getItem() instanceof BlockItem) {
+            return new BlockPlaceContext(player, hand, stack, hit).getClickedPos();
         }
-        return stack.is(requiredItem);
+        BlockPos clicked = hit.getBlockPos();
+        return world.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(hit.getDirection());
     }
 
     private static boolean isNearCannonStructure(Level world, BlockPos clickedPos, BlockPos targetPlacePos, List<HighlightedBlock> visible) {
@@ -363,12 +368,10 @@ public final class EasyPlaceManager {
         return false;
     }
 
-    private record EasyPlaceCandidate(
+    record EasyPlaceCandidate(
         HighlightedBlock block,
         BlockPos pos,
-        double distSq,
-        BlockHitResult clickHit,
-        Item requiredItem
+        double distSq
     ) {}
 
     private EasyPlaceCandidate findBestCandidate(
@@ -377,91 +380,55 @@ public final class EasyPlaceManager {
         Vec3 eye,
         Vec3 end,
         HitResult vanillaHit,
-        Minecraft client
+        BlockPos requestedPos
     ) {
         double maxAllowedDistSq = (vanillaHit != null && vanillaHit.getType() == HitResult.Type.BLOCK)
-            ? eye.distanceToSqr(vanillaHit.getLocation()) + 0.5
+            ? eye.distanceToSqr(vanillaHit.getLocation()) + HIT_DISTANCE_EPSILON
             : Double.MAX_VALUE;
 
-        java.util.Map<BlockPos, EasyPlaceCandidate> candidateMap = new java.util.HashMap<>();
+        BlockPos placementPos = requestedPos;
+        if (placementPos == null && vanillaHit instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos clicked = hit.getBlockPos();
+            placementPos = world.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(hit.getDirection());
+        }
 
+        EasyPlaceCandidate best = null;
         for (HighlightedBlock hb : blocks) {
-            if (!isPlaceableHighlight(hb.type()) || WorldHighlightRenderer.isBlockSatisfied(world, hb) || (this.highlightManager.isSequentialRails() && WorldHighlightRenderer.isRailSupportingBlockMissing(world, hb, blocks))) {
+            if (!isPlaceableHighlight(hb.type()) || !world.hasChunkAt(hb.pos())
+                || WorldHighlightRenderer.isBlockSatisfied(world, hb)
+                || (this.highlightManager.isSequentialRails() && WorldHighlightRenderer.isWaitingForStepSupport(world, hb, blocks))) {
                 continue;
             }
             BlockPos hbPos = WorldHighlightRenderer.resolveEffectivePos(world, hb);
-            if (isPositionCached(hbPos)) {
+            if (requestedPos != null && !requestedPos.equals(hbPos)) continue;
+
+            double distSq = WorldHighlightRenderer.ghostHitDistanceSquared(hb.type(), hbPos, eye, end);
+            if (hbPos.equals(placementPos)) {
+                distSq = Math.min(distSq, eye.distanceToSqr(vanillaHit.getLocation()));
+            }
+            if (distSq > maxAllowedDistSq || !Double.isFinite(distSq)) {
                 continue;
             }
+            best = nearerCandidate(best, new EasyPlaceCandidate(hb, hbPos, distSq), placementPos);
+        }
+        return best;
+    }
 
-            double distSq = Double.MAX_VALUE;
-            boolean matched = false;
-
-            // 1. Ray intersection with ghost block bounding box
-            AABB box;
-            if (hb.type() == HighlightType.RAIL || hb.type() == HighlightType.GRAY_CARPET) {
-                box = new AABB(
-                    hbPos.getX(), hbPos.getY(), hbPos.getZ(),
-                    hbPos.getX() + 1.0, hbPos.getY() + 0.18, hbPos.getZ() + 1.0
-                ).inflate(0.04);
-            } else {
-                box = new AABB(hbPos).inflate(0.06);
-            }
-            Optional<Vec3> clip = box.clip(eye, end);
-            if (clip.isPresent()) {
-                double d = eye.distanceToSqr(clip.get());
-                if (d <= maxAllowedDistSq) {
-                    distSq = d;
-                    matched = true;
-                }
-            }
-
-            // 2. Vanilla crosshair aiming directly at supporting surface that places into hbPos
-            if (vanillaHit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
-                BlockPos clicked = bhr.getBlockPos();
-                BlockPos placePos = world.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(bhr.getDirection());
-                if (hbPos.equals(placePos)) {
-                    double d = eye.distanceToSqr(bhr.getLocation());
-                    if (d < distSq) {
-                        distSq = d;
-                    }
-                    matched = true;
-                }
-            }
-
-            if (matched) {
-                BlockHitResult clickHit = resolveClickHitResult(world, hbPos, vanillaHit, hb);
-                if (clickHit != null) {
-                    Item req = BlockPickerManager.resolveRequiredItem(hb);
-                    if (req != null && req != Items.AIR) {
-                        EasyPlaceCandidate existing = candidateMap.get(hbPos);
-                        if (existing == null || distSq < existing.distSq()) {
-                            candidateMap.put(hbPos, new EasyPlaceCandidate(hb, hbPos, distSq, clickHit, req));
-                        }
-                    }
-                }
+    static EasyPlaceCandidate nearerCandidate(EasyPlaceCandidate current, EasyPlaceCandidate next, BlockPos placementPos) {
+        if (current == null || next.distSq() < current.distSq() - HIT_DISTANCE_EPSILON) {
+            return next;
+        }
+        if (Math.abs(next.distSq() - current.distSq()) <= HIT_DISTANCE_EPSILON) {
+            if (next.pos().equals(placementPos)) return next;
+            HighlightType nextType = next.block().type();
+            HighlightType currentType = current.block().type();
+            if (!current.pos().equals(placementPos)
+                && (nextType == HighlightType.GLASS || nextType == HighlightType.STAINED_GLASS)
+                && (currentType == HighlightType.OBSERVER || currentType == HighlightType.TARGET_OBSERVER)) {
+                return next;
             }
         }
-
-        if (candidateMap.isEmpty()) {
-            return null;
-        }
-
-        // Sort candidates strictly from CLOSEST to FURTHEST (first in view is placed first, matching Litematica default)
-        List<EasyPlaceCandidate> sorted = new ArrayList<>(candidateMap.values());
-        sorted.sort(java.util.Comparator.comparingDouble(EasyPlaceCandidate::distSq));
-
-        // Prioritize the closest block that the player has items for; if none, return the closest so error message can show
-        for (EasyPlaceCandidate cand : sorted) {
-            boolean hasItem = (cand.block.type() == HighlightType.CATCHER_BLOCK)
-                ? BlockPickerManager.hasCatcherItem(client)
-                : BlockPickerManager.hasItemInInventory(client, cand.requiredItem);
-            if (hasItem) {
-                return cand;
-            }
-        }
-
-        return sorted.get(0);
+        return current;
     }
 
     private BlockHitResult resolveClickHitResult(
