@@ -1,6 +1,7 @@
 package dev.selestor1462.cannonencoder;
 
 import dev.selestor1462.cannonencoder.calc.ftl.FtlCalculationResult;
+import dev.selestor1462.cannonencoder.calc.ftl.FtlEncodingData;
 import dev.selestor1462.cannonencoder.calc.ftl.Vec3d;
 import dev.selestor1462.cannonencoder.calc.CalculationResult;
 import dev.selestor1462.cannonencoder.state.AnchorState;
@@ -172,6 +173,31 @@ public class StatePersistenceTest {
         SessionState loaded4 = store4.get(envKey);
         assertEquals(1, loaded4.targetHistory().size());
         assertEquals(1000, loaded4.targetHistory().get(0).destX());
+    }
+
+    @Test
+    public void savesIndependentFtlSolutionsForTheSameDestinationInDifferentLamps(@TempDir Path tempDir) {
+        Path configFile = tempDir.resolve("cannoncalculator.json");
+        String world = "singleplayer:ftl_history";
+        Vec3d catcher = new Vec3d(1409, 255, 2561);
+        FtlCalculationResult solution = new FtlCalculationResult(76, 62, 138, 0.9, 24, catcher, catcher, Vec3d.ZERO,
+            0, false, 1, 0, catcher, FtlEncodingData.compute(76, 62, 0, false, 1, 0, catcher, 1672));
+        Vec3d otherCatcher = new Vec3d(1410, 255, 2561);
+        FtlCalculationResult otherSolution = new FtlCalculationResult(72, 65, 137, 0.8, 23, otherCatcher, otherCatcher,
+            Vec3d.ZERO, 0, false, 1, 0, otherCatcher, FtlEncodingData.compute(72, 65, 0, false, 1, 0, otherCatcher, 1672));
+
+        TargetRecord first = new TargetRecord(1410.5, 2561, CannonMode.FTL_PEARL_CANNON, 3, 3, 0, 1, "Outpost")
+            .withFtlSolution(solution);
+        TargetRecord second = new TargetRecord(1410.5, 2561, CannonMode.FTL_PEARL_CANNON, 3, 4, 0, 2)
+            .withFtlSolution(otherSolution);
+        SessionState state = SessionState.empty().addTarget(first).addTarget(second)
+            .updateTargetLabel(3, 3, CannonMode.FTL_PEARL_CANNON, "Renamed");
+        new ClientStateStore(configFile).set(world, state);
+
+        List<TargetRecord> saved = new ClientStateStore(configFile).get(world).targetHistory();
+        assertEquals(List.of(second, first.withLabel("Renamed")), saved);
+        assertEquals("1410.5", saved.get(0).destXText());
+        assertEquals("2561", saved.get(0).destZText());
     }
 
     @Test

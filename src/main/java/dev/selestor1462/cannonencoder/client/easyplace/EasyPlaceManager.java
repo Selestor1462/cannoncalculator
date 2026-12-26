@@ -6,6 +6,7 @@ import dev.selestor1462.cannonencoder.client.HighlightManager;
 import dev.selestor1462.cannonencoder.client.WorldHighlightRenderer;
 import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager;
 import dev.selestor1462.cannonencoder.client.picker.BlockPickerManager.PickResult;
+import dev.selestor1462.cannonencoder.state.ClientStateStore;
 import dev.selestor1462.cannonencoder.template.HighlightPlan;
 import dev.selestor1462.cannonencoder.template.HighlightType;
 import dev.selestor1462.cannonencoder.template.HighlightedBlock;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -22,10 +24,14 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -47,6 +53,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 public final class EasyPlaceManager {
@@ -54,6 +61,8 @@ public final class EasyPlaceManager {
     private final BlockPickerManager pickerManager;
     private boolean enabled = false;
     private boolean placementRestriction = true;
+    private KeyMapping placeKey;
+    private KeyMapping toggleKey;
 
     private static final class PositionCache {
         final BlockPos pos;
@@ -98,7 +107,24 @@ public final class EasyPlaceManager {
         }
     }
 
-    public void register() {
+    public void register(ClientStateStore stateStore) {
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("cannoncalculator", "easy_place"));
+        this.placeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.cannoncalculator.easy_place", InputConstants.UNKNOWN.getValue(), category));
+        this.toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.cannoncalculator.toggle_easy_place", InputConstants.UNKNOWN.getValue(), category));
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            while (this.toggleKey.consumeClick()) {
+                if (client.player == null || client.gui.screen() != null) continue;
+                ClientSessionContext.resolve(client).ifPresent(context -> {
+                    boolean active = this.toggle();
+                    String world = context.environmentKey();
+                    stateStore.set(world, stateStore.get(world).withEasyPlace(active));
+                    client.player.sendOverlayMessage(Component.translatable("cannoncalculator.gui.easyplace_toggled",
+                        Component.translatable(active ? "options.on" : "options.off")));
+                });
+            }
+        });
         ClientTickEvents.START_CLIENT_TICK.register(this::onClientTick);
         UseBlockCallback.EVENT.register(this::onUseBlock);
     }
@@ -144,14 +170,16 @@ public final class EasyPlaceManager {
             return;
         }
 
-        boolean isDown = client.options.keyUse.isDown();
+        boolean useVanillaKey = usesVanillaKey(client);
+        KeyMapping placementKey = useVanillaKey ? client.options.keyUse : this.placeKey;
+        boolean isDown = placementKey.isDown();
         boolean hadClick = false;
-        while (client.options.keyUse.consumeClick()) {
+        while (placementKey.consumeClick()) {
             hadClick = true;
         }
         if (isDown || hadClick) {
             boolean handled = tryEasyPlace(client);
-            if (!handled && hadClick && !isDown) {
+            if (!handled && useVanillaKey && hadClick) {
                 long now = System.nanoTime();
                 if (now - this.lastPlaceTimeNano >= 100_000_000L) {
                     InputConstants.Key key = InputConstants.getKey(client.options.keyUse.saveString());
@@ -161,6 +189,10 @@ public final class EasyPlaceManager {
                 }
             }
         }
+    }
+
+    private boolean usesVanillaKey(Minecraft client) {
+        return this.placeKey == null || this.placeKey.isUnbound() || this.placeKey.same(client.options.keyUse);
     }
 
     private InteractionResult onUseBlock(Player player, Level world, InteractionHand hand, BlockHitResult hitResult) {
@@ -175,27 +207,20 @@ public final class EasyPlaceManager {
                 ? InteractionResult.PASS : InteractionResult.FAIL;
         }
 
+        Minecraft client = Minecraft.getInstance();
+        if (!usesVanillaKey(client)) return InteractionResult.PASS;
+
         // If EasyPlace recently placed a block, cancel vanilla's duplicate right-click event
         long now = System.nanoTime();
         if (now - this.lastPlaceTimeNano < 100_000_000L) {
             return InteractionResult.FAIL;
         }
 
-        // 1. If player is not holding a block in this hand, allow normal interaction
         ItemStack held = player.getItemInHand(hand);
-        if (!(held.getItem() instanceof BlockItem) && !held.is(Items.POWDER_SNOW_BUCKET)) {
-            return InteractionResult.PASS;
-        }
-
-        // 2. Allow interacting with interactive blocks (NoteBlock, Diode, Button, Lever, Chest, etc.) when not sneaking
         BlockPos clickedPos = hitResult.getBlockPos();
         BlockState clickedState = world.getBlockState(clickedPos);
-        if (!player.isShiftKeyDown() && isInteractiveBlock(clickedState)) {
-            return InteractionResult.PASS;
-        }
 
         // 3. Resolve active encoding highlights
-        Minecraft client = Minecraft.getInstance();
         Optional<ClientSessionContext> session = ClientSessionContext.resolve(client);
         List<HighlightedBlock> visible = session.map(this.highlightManager::visibleHighlights).orElseGet(List::of);
         if (visible.isEmpty()) {
@@ -215,6 +240,13 @@ public final class EasyPlaceManager {
             }
         }
 
+        boolean pendingObserver = matchingPlan != null && isObserver(matchingPlan.type())
+            && !WorldHighlightRenderer.isBlockSatisfied(world, matchingPlan);
+        if (!pendingObserver && ((!player.isShiftKeyDown() && isInteractiveBlock(clickedState))
+            || (!(held.getItem() instanceof BlockItem) && !held.is(Items.POWDER_SNOW_BUCKET)))) {
+            return InteractionResult.PASS;
+        }
+
         // When EasyPlace is enabled: do NOT allow placing extra blocks if aiming against or near the cannon!
         if (matchingPlan == null || WorldHighlightRenderer.isBlockSatisfied(world, matchingPlan)) {
             boolean nearCannon = this.isPlacementRestriction() && isNearCannonStructure(world, clickedPos, targetPlacePos, visible);
@@ -225,13 +257,8 @@ public final class EasyPlaceManager {
             return InteractionResult.PASS;
         }
 
-        // Route through EasyPlace so item selection, placement and feedback use the same target.
-        if (tryEasyPlace(client, targetPlacePos, hitResult)) {
-            return InteractionResult.SUCCESS;
-        }
-
-        // If EasyPlace could not place right now (e.g. cooldown or sequential rails prerequisite missing),
-        // cancel vanilla placement so misaligned blocks are not placed.
+        // Easy Place sends its own use packet. Consuming the callback would also send the original click.
+        tryEasyPlace(client, targetPlacePos, hitResult);
         return InteractionResult.FAIL;
     }
 
@@ -258,13 +285,6 @@ public final class EasyPlaceManager {
         List<HighlightedBlock> blocks = session.map(this.highlightManager::visibleHighlights).orElseGet(List::of);
         if (blocks.isEmpty()) return false;
 
-        // If crosshair is aiming directly at a placed Note Block and player is not sneaking, let them click it
-        if (vanillaHit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
-            if (world.getBlockState(bhr.getBlockPos()).is(Blocks.NOTE_BLOCK) && !player.isShiftKeyDown()) {
-                return false;
-            }
-        }
-
         double maxReach = player.blockInteractionRange() + 1.0;
         Vec3 eye = player.getEyePosition(1.0f);
         Vec3 look = player.getViewVector(1.0f);
@@ -277,6 +297,11 @@ public final class EasyPlaceManager {
 
         HighlightedBlock target = candidate.block();
         BlockPos targetPos = candidate.pos();
+        boolean observer = isObserver(target.type());
+        if (!observer && !player.isShiftKeyDown() && vanillaHit instanceof BlockHitResult hit
+            && hit.getType() == HitResult.Type.BLOCK && world.getBlockState(hit.getBlockPos()).is(Blocks.NOTE_BLOCK)) {
+            return false;
+        }
         BlockHitResult clickHit = resolveClickHitResult(world, targetPos, vanillaHit, target);
         if (clickHit == null) return false;
         Item requiredItem = BlockPickerManager.resolveRequiredItem(target);
@@ -299,7 +324,7 @@ public final class EasyPlaceManager {
 
         // Apply Accurate Block Placement protocol (Servux V3 / Carpet V2)
         Vec3 finalHitVec = switch (target.type()) {
-            case GLASS, STAINED_GLASS, CATCHER_BLOCK, GRAY_CARPET -> clickHit.getLocation();
+            case GLASS, STAINED_GLASS, CATCHER_BLOCK, GRAY_CARPET, OBSERVER, TARGET_OBSERVER -> clickHit.getLocation();
             default -> applyServuxProtocol(targetPos, WorldHighlightRenderer.resolveBlockState(target), clickHit.getLocation());
         };
         BlockHitResult finalHit = new BlockHitResult(finalHitVec, clickHit.getDirection(), clickHit.getBlockPos(), false);
@@ -308,15 +333,24 @@ public final class EasyPlaceManager {
         }
 
         // Send the selected hotbar slot before the placement.
-        if (player.connection != null) {
-            player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
-        }
+        player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
 
-        // Fake sneak state if placing against interactive blocks (NoteBlock, Repeater, etc.)
-        boolean wasSneaking = player.isShiftKeyDown();
-        boolean needSneak = !wasSneaking && isInteractiveBlock(world.getBlockState(clickHit.getBlockPos()));
+        Input originalInput = player.input.keyPresses;
+        boolean needSneak = isInteractiveBlock(world.getBlockState(clickHit.getBlockPos()));
+        float originalYaw = player.getYRot();
+        float originalPitch = player.getXRot();
+        Direction facing = observer ? WorldHighlightRenderer.resolveBlockState(target).getValue(ObserverBlock.FACING) : null;
+        boolean rotate = facing != null && Direction.orderedByNearest(player)[0] != facing;
         if (needSneak) {
-            player.setShiftKeyDown(true);
+            Input sneaking = new Input(originalInput.forward(), originalInput.backward(), originalInput.left(),
+                originalInput.right(), originalInput.jump(), true, originalInput.sprint());
+            player.input.keyPresses = sneaking;
+            player.connection.send(new ServerboundPlayerInputPacket(sneaking));
+        }
+        if (facing != null) {
+            // Vanilla observers use the player's look direction on both the client and server.
+            Vec2 rotation = rotate ? observerPlacementRotation(facing, originalYaw) : new Vec2(originalPitch, originalYaw);
+            sendPlacementRotation(player, rotation.y, rotation.x);
         }
 
         this.activePlacement = new ActivePlacement(targetPos, held.getItem());
@@ -327,8 +361,10 @@ public final class EasyPlaceManager {
         } finally {
             this.activePlacement = null;
             isPlacingActive = false;
+            if (rotate) sendPlacementRotation(player, originalYaw, originalPitch);
             if (needSneak) {
-                player.setShiftKeyDown(wasSneaking);
+                player.input.keyPresses = originalInput;
+                player.connection.send(new ServerboundPlayerInputPacket(originalInput));
             }
         }
 
@@ -341,6 +377,26 @@ public final class EasyPlaceManager {
         }
 
         return false;
+    }
+
+    private static boolean isObserver(HighlightType type) {
+        return type == HighlightType.OBSERVER || type == HighlightType.TARGET_OBSERVER;
+    }
+
+    static Vec2 observerPlacementRotation(Direction facing, float currentYaw) {
+        float yaw = facing.getAxis().isVertical() ? currentYaw : facing.toYRot();
+        float pitch = switch (facing) {
+            case UP -> -90.0F;
+            case DOWN -> 90.0F;
+            default -> 0.0F;
+        };
+        return new Vec2(pitch, yaw);
+    }
+
+    private static void sendPlacementRotation(LocalPlayer player, float yaw, float pitch) {
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        player.connection.send(new ServerboundMovePlayerPacket.Rot(yaw, pitch, player.onGround(), player.horizontalCollision));
     }
 
     private static BlockPos placementPosition(Player player, Level world, InteractionHand hand, ItemStack stack,
