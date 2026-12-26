@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: ['26.3', '26.2', '1.21.11', '1.21.10', '1.21']
+        branch: ['26.4', '26.3', '26.2', '1.21.11', '1.21.10', '1.21']
     steps:
       - name: Checkout branch ${{ matrix.branch }}
         uses: actions/checkout@v4

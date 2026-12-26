@@ -14,6 +14,7 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiScrollBar;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -75,7 +76,7 @@ public class GuiCannonBlockPalette extends GuiBase {
             String catName = StringUtils.translate(cat.langKey);
 
             CategoryTabButton tabBtn = new CategoryTabButton(tabX, tabY, tabSize, tabSize, cat, iconBlock, isSelected, catName);
-            this.addButton(tabBtn, (btn, mouse) -> {
+            this.addButton(tabBtn, (IButtonActionListener) (btn, mouse) -> {
                 this.selectedCategory = cat;
                 if (this.searchField != null) {
                     this.searchField.setTextWrapper("");
@@ -113,7 +114,7 @@ public class GuiCannonBlockPalette extends GuiBase {
 
         for (Preset p : Preset.values()) {
             PresetButton pBtn = new PresetButton(presetStartX, presetY, presetSize, presetSize, p);
-            this.addButton(pBtn, (btn, mouse) -> {
+            this.addButton(pBtn, (IButtonActionListener) (btn, mouse) -> {
                 this.palette.applyPreset(p);
                 this.scrollBar.setValue(0);
                 this.updateFilteredBlocks();
@@ -125,12 +126,12 @@ public class GuiCannonBlockPalette extends GuiBase {
         // 4. Bottom action buttons: Done, Cancel
         int btnY = startY + dialogHeight - 26;
         ButtonGeneric doneBtn = new ButtonGeneric(startX + dialogWidth - 165, btnY, 70, 20, StringUtils.translate("schematic_tiling.gui.cannon.palette.button.done"));
-        this.addButton(doneBtn, (btn, mouse) -> {
+        this.addButton(doneBtn, (IButtonActionListener) (btn, mouse) -> {
             GuiBase.openGui(this.parentCannonGui);
         });
 
         ButtonGeneric cancelBtn = new ButtonGeneric(startX + dialogWidth - 85, btnY, 70, 20, StringUtils.translate("schematic_tiling.gui.cannon.palette.button.cancel"));
-        this.addButton(cancelBtn, (btn, mouse) -> {
+        this.addButton(cancelBtn, (IButtonActionListener) (btn, mouse) -> {
             this.palette.copyFrom(this.backupPalette);
             GuiBase.openGui(this.parentCannonGui);
         });
@@ -274,8 +275,8 @@ public class GuiCannonBlockPalette extends GuiBase {
     }
 
     @Override
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY) {
-        super.drawScreenBackground(ctx, mouseX, mouseY);
+    protected void drawScreenBackground(GuiContext ctx) {
+        super.drawScreenBackground(ctx);
         RenderUtils.drawRect(ctx, 0, 0, this.getScreenWidth(), this.getScreenHeight(), 0x80000000);
 
         int dialogWidth = DIALOG_WIDTH;
@@ -287,7 +288,9 @@ public class GuiCannonBlockPalette extends GuiBase {
     }
 
     @Override
-    protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks) {
+    protected void drawContents(GuiContext ctx) {
+        int mouseX = ctx.mouseX();
+        int mouseY = ctx.mouseY();
         int dialogWidth = DIALOG_WIDTH;
         int dialogHeight = DIALOG_HEIGHT;
         int startX = (this.getScreenWidth() - dialogWidth) / 2;
@@ -381,7 +384,7 @@ public class GuiCannonBlockPalette extends GuiBase {
         int barX = gridX + GRID_COLS * (SLOT_SIZE + 2) + 6;
         int barY = gridY;
         int barH = VISIBLE_ROWS * (SLOT_SIZE + 2) - 2;
-        this.scrollBar.render(ctx, barX, barY, partialTicks, barX, barY, 10, barH, this.scrollBar.getMaxValue());
+        this.scrollBar.render(ctx, barX, barY, 10, barH, this.scrollBar.getMaxValue());
 
         // Hover tooltip for grid item
         if (hoveredBlock != null) {
@@ -448,9 +451,9 @@ public class GuiCannonBlockPalette extends GuiBase {
         }
 
         @Override
-        public void render(GuiContext ctx, int mouseX, int mouseY, boolean unused) {
+        public void render(GuiContext ctx, boolean selected) {
             if (!this.visible) return;
-            this.hovered = this.isMouseOver(mouseX, mouseY);
+            this.hovered = this.isMouseOver(ctx.mouseX(), ctx.mouseY());
 
             int bgCol = this.isSelected ? 0xD0205040 : (this.hovered ? 0xC0404040 : 0x90222222);
             int borderCol = this.isSelected ? 0xFF00FFAA : (this.hovered ? 0xFFFFFFFF : 0xFF555555);
@@ -477,9 +480,9 @@ public class GuiCannonBlockPalette extends GuiBase {
         }
 
         @Override
-        public void render(GuiContext ctx, int mouseX, int mouseY, boolean unused) {
+        public void render(GuiContext ctx, boolean selected) {
             if (!this.visible) return;
-            this.hovered = this.isMouseOver(mouseX, mouseY);
+            this.hovered = this.isMouseOver(ctx.mouseX(), ctx.mouseY());
 
             int borderCol = this.hovered ? 0xFFFFFFFF : 0xFF555555;
             int bgCol = this.hovered ? 0x90404040 : 0x70202020;

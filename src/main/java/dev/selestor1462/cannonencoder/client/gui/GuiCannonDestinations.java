@@ -10,6 +10,7 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiTextFieldDouble;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -82,7 +83,7 @@ public class GuiCannonDestinations extends GuiBase {
         String allLabel = (this.filterMode == FilterMode.ALL ? "\u00a7e\u00a7l" : "") +
                 StringUtils.translate("schematic_tiling.gui.cannon.dests.tab_all", allCount);
         ButtonGeneric tabAllBtn = new ButtonGeneric(startX + 16, tabY, 65, 18, allLabel);
-        this.addButton(tabAllBtn, (btn, mouse) -> {
+        this.addButton(tabAllBtn, (IButtonActionListener) (btn, mouse) -> {
             this.filterMode = FilterMode.ALL;
             this.page = 0;
             this.initGui();
@@ -91,7 +92,7 @@ public class GuiCannonDestinations extends GuiBase {
         String worldLabel = (this.filterMode == FilterMode.WORLD ? "\u00a7e\u00a7l" : "") +
                 StringUtils.translate("schematic_tiling.gui.cannon.dests.tab_world", worldCount);
         ButtonGeneric tabWorldBtn = new ButtonGeneric(startX + 85, tabY, 80, 18, worldLabel);
-        this.addButton(tabWorldBtn, (btn, mouse) -> {
+        this.addButton(tabWorldBtn, (IButtonActionListener) (btn, mouse) -> {
             this.filterMode = FilterMode.WORLD;
             this.page = 0;
             this.initGui();
@@ -100,7 +101,7 @@ public class GuiCannonDestinations extends GuiBase {
         String globalLabel = (this.filterMode == FilterMode.GLOBAL ? "\u00a7e\u00a7l" : "") +
                 StringUtils.translate("schematic_tiling.gui.cannon.dests.tab_global", globalCount);
         ButtonGeneric tabGlobalBtn = new ButtonGeneric(startX + 169, tabY, 80, 18, globalLabel);
-        this.addButton(tabGlobalBtn, (btn, mouse) -> {
+        this.addButton(tabGlobalBtn, (IButtonActionListener) (btn, mouse) -> {
             this.filterMode = FilterMode.GLOBAL;
             this.page = 0;
             this.initGui();
@@ -126,14 +127,14 @@ public class GuiCannonDestinations extends GuiBase {
             // Use Button
             ButtonGeneric useBtn = new ButtonGeneric(startX + 16 + entryW - 68, rowY + 2, 42, 19,
                     StringUtils.translate("schematic_tiling.gui.cannon.dests.button_use"));
-            this.addButton(useBtn, (btn, mouse) -> {
+            this.addButton(useBtn, (IButtonActionListener) (btn, mouse) -> {
                 this.parentCannonGui.setDestinationCoords(dest.x, dest.z, dest.name);
                 GuiBase.openGui(this.parentCannonGui);
             });
 
             // Delete Button
             ButtonGeneric delBtn = new ButtonGeneric(startX + 16 + entryW - 22, rowY + 2, 20, 19, "\u00a7cX");
-            this.addButton(delBtn, (btn, mouse) -> {
+            this.addButton(delBtn, (IButtonActionListener) (btn, mouse) -> {
                 CannonDestinationManager.getInstance().removeDestination(dest);
                 this.statusMessage = StringUtils.translate("schematic_tiling.gui.cannon.dests.status_deleted", dest.name);
                 this.statusIsError = false;
@@ -146,7 +147,7 @@ public class GuiCannonDestinations extends GuiBase {
         if (maxPage > 0) {
             ButtonGeneric prevBtn = new ButtonGeneric(startX + 16, navY, 45, 16, "<");
             prevBtn.setEnabled(this.page > 0);
-            this.addButton(prevBtn, (btn, mouse) -> {
+            this.addButton(prevBtn, (IButtonActionListener) (btn, mouse) -> {
                 if (this.page > 0) {
                     this.page--;
                     this.initGui();
@@ -155,7 +156,7 @@ public class GuiCannonDestinations extends GuiBase {
 
             ButtonGeneric nextBtn = new ButtonGeneric(startX + 16 + entryW - 45, navY, 45, 16, ">");
             nextBtn.setEnabled(this.page < maxPage);
-            this.addButton(nextBtn, (btn, mouse) -> {
+            this.addButton(nextBtn, (IButtonActionListener) (btn, mouse) -> {
                 if (this.page < maxPage) {
                     this.page++;
                     this.initGui();
@@ -185,7 +186,7 @@ public class GuiCannonDestinations extends GuiBase {
         ButtonGeneric playerBtn = new ButtonGeneric(startX + 292, formY + 14, 52, 18,
                 StringUtils.translate("schematic_tiling.gui.cannon.dests.button_player"));
         playerBtn.setHoverStrings(StringUtils.translate("schematic_tiling.gui.cannon.hover.dest_to_player_desc"));
-        this.addButton(playerBtn, (btn, mouse) -> {
+        this.addButton(playerBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.mc != null && this.mc.player != null) {
                 this.xField.setTextWrapper(String.format(Locale.ROOT, "%.1f", this.mc.player.getX()));
                 this.zField.setTextWrapper(String.format(Locale.ROOT, "%.1f", this.mc.player.getZ()));
@@ -202,7 +203,7 @@ public class GuiCannonDestinations extends GuiBase {
         scopeBtn.setHoverStrings(
                 StringUtils.translate("schematic_tiling.gui.cannon.dests.scope_hover"),
                 "Target: " + (this.isSaveGlobal ? "Global (All Worlds)" : currentWorld));
-        this.addButton(scopeBtn, (btn, mouse) -> {
+        this.addButton(scopeBtn, (IButtonActionListener) (btn, mouse) -> {
             this.isSaveGlobal = !this.isSaveGlobal;
             this.initGui();
         });
@@ -210,7 +211,7 @@ public class GuiCannonDestinations extends GuiBase {
         // Save Button
         ButtonGeneric saveBtn = new ButtonGeneric(startX + 264, formY + 36, 154, 18,
                 "\u00a7a" + StringUtils.translate("schematic_tiling.gui.cannon.dests.button_save"));
-        this.addButton(saveBtn, (btn, mouse) -> {
+        this.addButton(saveBtn, (IButtonActionListener) (btn, mouse) -> {
             String name = this.nameField.getTextWrapper().trim();
             if (name.isEmpty()) {
                 this.statusMessage = StringUtils.translate("schematic_tiling.gui.cannon.dests.error_name");
@@ -235,12 +236,12 @@ public class GuiCannonDestinations extends GuiBase {
         // Close / Back button
         ButtonGeneric closeBtn = new ButtonGeneric(startX + dialogWidth - 76, startY + dialogHeight - 26, 60, 20,
                 StringUtils.translate("schematic_tiling.gui.cannon.dests.button_back"));
-        this.addButton(closeBtn, (btn, mouse) -> GuiBase.openGui(this.parentCannonGui));
+        this.addButton(closeBtn, (IButtonActionListener) (btn, mouse) -> GuiBase.openGui(this.parentCannonGui));
     }
 
     @Override
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY) {
-        super.drawScreenBackground(ctx, mouseX, mouseY);
+    protected void drawScreenBackground(GuiContext ctx) {
+        super.drawScreenBackground(ctx);
 
         int dialogWidth = DIALOG_WIDTH;
         int dialogHeight = DIALOG_HEIGHT;
@@ -269,7 +270,7 @@ public class GuiCannonDestinations extends GuiBase {
     }
 
     @Override
-    protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks) {
+    protected void drawContents(GuiContext ctx) {
         int dialogWidth = DIALOG_WIDTH;
         int dialogHeight = DIALOG_HEIGHT;
         int startX = (this.getScreenWidth() - dialogWidth) / 2;

@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -73,7 +74,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
         if (this.sim == null || this.sim.trajectory == null || this.sim.trajectory.isEmpty()) {
             ButtonGeneric closeBtn = new ButtonGeneric(startX + dialogWidth - 75, startY + dialogHeight - 25, 60, 20,
                     StringUtils.translate("schematic_tiling.gui.cannon.button.close"));
-            this.addButton(closeBtn, (btn, mouse) -> GuiBase.openGui(this.parentGui));
+            this.addButton(closeBtn, (IButtonActionListener) (btn, mouse) -> GuiBase.openGui(this.parentGui));
             return;
         }
 
@@ -95,7 +96,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
             ButtonGeneric copyBtn = new ButtonGeneric(startX + 400, rowY + 3, 42, 18,
                     StringUtils.translate("schematic_tiling.gui.cannon.button.copy_landing"));
             copyBtn.setHoverStrings(StringUtils.translate("schematic_tiling.gui.cannon.hover.copy_tick_coords", tickIdx));
-            this.addButton(copyBtn, (btn, mouse) -> {
+            this.addButton(copyBtn, (IButtonActionListener) (btn, mouse) -> {
                 if (this.mc != null) {
                     String coords = String.format(Locale.ROOT, "%.2f %.2f %.2f", pt.pos.x, pt.pos.y, pt.pos.z);
                     this.mc.keyboardHandler.setClipboard(coords);
@@ -111,7 +112,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
             ButtonGeneric tpBtn = new ButtonGeneric(startX + 446, rowY + 3, 38, 18,
                     StringUtils.translate("schematic_tiling.gui.cannon.sim.button.tp"));
             tpBtn.setHoverStrings(StringUtils.translate("schematic_tiling.gui.cannon.hover.tp_tick", tickIdx));
-            this.addButton(tpBtn, (btn, mouse) -> {
+            this.addButton(tpBtn, (IButtonActionListener) (btn, mouse) -> {
                 if (this.mc != null && this.mc.getConnection() != null) {
                     this.mc.getConnection().sendCommand(String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", pt.pos.x, pt.pos.y, pt.pos.z));
                     this.statusMessage = StringUtils.translate("schematic_tiling.gui.cannon.ticks.status.teleported_tick", tickIdx);
@@ -125,7 +126,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
         ButtonGeneric prevBtn = new ButtonGeneric(startX + 15, navY, 70, 18,
                 StringUtils.translate("schematic_tiling.gui.cannon.button.prev"));
         prevBtn.setEnabled(this.page > 0);
-        this.addButton(prevBtn, (btn, mouse) -> {
+        this.addButton(prevBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.page > 0) {
                 this.page--;
                 this.initGui();
@@ -135,7 +136,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
         ButtonGeneric nextBtn = new ButtonGeneric(startX + 90, navY, 70, 18,
                 StringUtils.translate("schematic_tiling.gui.cannon.button.next"));
         nextBtn.setEnabled(this.page < maxPage);
-        this.addButton(nextBtn, (btn, mouse) -> {
+        this.addButton(nextBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.page < maxPage) {
                 this.page++;
                 this.initGui();
@@ -145,7 +146,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
         ButtonGeneric copyAllBtn = new ButtonGeneric(startX + dialogWidth - 95, navY, 80, 18,
                 StringUtils.translate("schematic_tiling.gui.cannon.ticks.button.copy_all"));
         copyAllBtn.setHoverStrings(StringUtils.translate("schematic_tiling.gui.cannon.hover.copy_all_ticks"));
-        this.addButton(copyAllBtn, (btn, mouse) -> this.copyAllTicks());
+        this.addButton(copyAllBtn, (IButtonActionListener) (btn, mouse) -> this.copyAllTicks());
 
         // Bottom Action Row
         int btnY = startY + 295;
@@ -155,7 +156,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
                 ? StringUtils.translate("schematic_tiling.gui.cannon.sim.button.hide_line")
                 : StringUtils.translate("schematic_tiling.gui.cannon.sim.button.draw_line");
         ButtonGeneric drawLineBtn = new ButtonGeneric(startX + 15, btnY, 100, 20, lineLabel);
-        this.addButton(drawLineBtn, (btn, mouse) -> {
+        this.addButton(drawLineBtn, (IButtonActionListener) (btn, mouse) -> {
             PearlTrajectoryLineRenderer.toggleTrajectory(this.sim);
             if (PearlTrajectoryLineRenderer.isDisplaying(this.sim)) {
                 this.statusMessage = StringUtils.translate("schematic_tiling.gui.cannon.sim.status.line_shown");
@@ -171,7 +172,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
                 ? StringUtils.translate("schematic_tiling.gui.cannon.sim.button.hide_hud")
                 : StringUtils.translate("schematic_tiling.gui.cannon.sim.button.show_hud");
         ButtonGeneric hudBtn = new ButtonGeneric(startX + 125, btnY, 80, 20, hudLabel);
-        this.addButton(hudBtn, (btn, mouse) -> {
+        this.addButton(hudBtn, (IButtonActionListener) (btn, mouse) -> {
             ChunkFlightRouteRenderer.toggleHud();
             GuiReturnCannon.setLastShowRouteHud(ChunkFlightRouteRenderer.isHudEnabled());
             if (ChunkFlightRouteRenderer.isHudEnabled()) {
@@ -185,7 +186,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
 
         ButtonGeneric closeBtn = new ButtonGeneric(startX + dialogWidth - 75, btnY, 60, 20,
                 StringUtils.translate("schematic_tiling.gui.cannon.button.close"));
-        this.addButton(closeBtn, (btn, mouse) -> GuiBase.openGui(this.parentGui));
+        this.addButton(closeBtn, (IButtonActionListener) (btn, mouse) -> GuiBase.openGui(this.parentGui));
     }
 
     private void copyAllTicks() {
@@ -216,7 +217,7 @@ public class GuiCannonTrajectoryTicks extends GuiBase {
     }
 
     @Override
-    protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks) {
+    protected void drawContents(GuiContext ctx) {
         RenderUtils.drawRect(ctx, 0, 0, this.getScreenWidth(), this.getScreenHeight(), 0x80000000);
 
         int dialogWidth = DIALOG_WIDTH;

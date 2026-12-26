@@ -13,7 +13,7 @@ import dev.selestor1462.cannonencoder.template.HighlightedBlock;
 import dev.selestor1462.cannonencoder.template.TemplateRegistry;
 import java.util.List;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -244,7 +244,7 @@ public final class WorldHighlightRenderer {
     /**
      * Renders real 3D textured block models (Observer, Rail, Note Block, Glass, etc.) for missing planned blocks.
      */
-    public static void renderBlockModels(LevelRenderContext context, HighlightManager highlightManager) {
+    public static void renderBlockModels(LevelSubmitContext context, HighlightManager highlightManager) {
         Minecraft client = Minecraft.getInstance();
         Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(client);
         if (sessionContext.isEmpty() || client.level == null) {
@@ -315,7 +315,7 @@ public final class WorldHighlightRenderer {
         }
     }
 
-    public static void render(LevelRenderContext context, HighlightManager highlightManager, ClientStateStore stateStore) {
+    public static void render(LevelSubmitContext context, HighlightManager highlightManager, ClientStateStore stateStore) {
         Minecraft client = Minecraft.getInstance();
         Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(client);
         if (sessionContext.isEmpty()) {

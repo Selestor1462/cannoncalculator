@@ -139,7 +139,7 @@ public class PearlTrajectoryLineRenderer implements IClientTickHandler, IRendere
 
         Vec3 camera = cameraRenderState.pos;
 
-        try (RenderContext ctx = new RenderContext(() -> "schematic_tiling:trajectory", MaLiLibPipelines.POSITION_COLOR_TRANSLUCENT_NO_DEPTH_NO_CULL, 0)) {
+        try (RenderContext ctx = new RenderContext(() -> "schematic_tiling:trajectory", MaLiLibPipelines.POSITION_COLOR_TRANSLUCENT_NO_DEPTH, 0)) {
             BufferBuilder lineBuffer = ctx.getBuilder();
             boolean hasVertices = false;
 

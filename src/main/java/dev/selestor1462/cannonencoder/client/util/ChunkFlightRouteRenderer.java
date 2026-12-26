@@ -232,7 +232,7 @@ public class ChunkFlightRouteRenderer implements IRenderer {
 
         if (cachedUncheckedChunks.isEmpty()) return;
 
-        try (RenderContext ctx = new RenderContext(() -> "schematic_tiling:chunk_highlight", MaLiLibPipelines.POSITION_COLOR_TRANSLUCENT_NO_DEPTH_NO_CULL, 0)) {
+        try (RenderContext ctx = new RenderContext(() -> "schematic_tiling:chunk_highlight", MaLiLibPipelines.POSITION_COLOR_TRANSLUCENT_NO_DEPTH, 0)) {
             BufferBuilder blockBuffer = ctx.getBuilder();
 
             double renderY = (camera.y >= 127.0) ? 127.8 : (camera.y - 2.0);

@@ -106,9 +106,7 @@ public final class PigCannonScreen extends Screen {
     private Button setAnchorBtn;
     private Button tpCatcherBtn;
     private Button checkEncodingBtn;
-    private Button easyPlaceBtn;
-    private Button railsToggleBtn;
-    private Button glowToggleBtn;
+    private Button settingsBtn;
     private Button clearHighlightBtn;
     private Button doneBtn;
 
@@ -120,7 +118,6 @@ public final class PigCannonScreen extends Screen {
 
     // Static session cache preserved across GUI opens/closes
     private static List<FtlCalculationResult> cachedFtlResults = new ArrayList<>();
-    private static int cachedResultIndex = -1;
     private static int cachedTableScroll = 0;
     private static String cachedDestX = "";
     private static String cachedDestZ = "";
@@ -169,7 +166,7 @@ public final class PigCannonScreen extends Screen {
                 this.selectedColumn = (cachedSelectedCol >= 0) ? cachedSelectedCol : Math.max(0, Math.min(8, state.ftlSelectedCol()));
                 if (state.ftlCalculation() != null && cachedFtlResults.contains(state.ftlCalculation())) {
                     this.ftlResults = new ArrayList<>(cachedFtlResults);
-                    this.currentResultIndex = Math.min(cachedResultIndex, this.ftlResults.size() - 1);
+                    this.currentResultIndex = this.ftlResults.indexOf(state.ftlCalculation());
                     this.tableScrollOffset = cachedTableScroll;
                 } else {
                     this.ftlResults = new ArrayList<>();
@@ -251,7 +248,7 @@ public final class PigCannonScreen extends Screen {
             this.cannonSizeBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                 Component.translatable("cannoncalculator.gui.size.tooltip")
             ));
-            this.cannonSizeBtn.visible = true;
+            this.cannonSizeBtn.setVisible(true);
             this.addRenderableWidget(this.cannonSizeBtn);
         } else {
             int modeBtnWidth = 194;
@@ -268,7 +265,7 @@ public final class PigCannonScreen extends Screen {
                 Component.translatable("cannoncalculator.gui.size", getCannonSizeLabel(this.cannonSize)),
                 btn -> this.onCycleCannonSize()
             ).bounds(leftColX, topY, 0, 0).build();
-            this.cannonSizeBtn.visible = false;
+            this.cannonSizeBtn.setVisible(false);
             this.addRenderableWidget(this.cannonSizeBtn);
         }
 
@@ -283,7 +280,7 @@ public final class PigCannonScreen extends Screen {
 
         this.historyLabelBox = new EditBox(this.font, 0, 0, 100, 14, Component.translatable("cannoncalculator.gui.target_label"));
         this.historyLabelBox.setMaxLength(32);
-        this.historyLabelBox.visible = false;
+        this.historyLabelBox.setVisible(false);
         this.historyLabelBox.setResponder(newLabel -> {
             if (this.updatingLabelBox || !this.isHistoryOpen) return;
             if (this.historyInspectedRow < 0 || this.historyInspectedCol < 0) return;
@@ -320,19 +317,20 @@ public final class PigCannonScreen extends Screen {
 
         // FTL Restrictions / Filters (Max TNT, Max Ticks, Max Dist)
         int filterY = inputY + 19;
+        String maxTntText = this.maxTntBox == null ? String.valueOf(this.cannonSize) : this.maxTntBox.getValue();
         this.maxTntBox = new EditBox(this.font, leftColX + 26, filterY, 44, 16, Component.translatable("cannoncalculator.gui.max_tnt"));
-        this.maxTntBox.setValue(String.valueOf(this.cannonSize));
-        this.maxTntBox.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.maxTntBox.setValue(maxTntText);
+        this.maxTntBox.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.maxTntBox);
 
         this.maxTicksBox = new EditBox(this.font, leftColX + 85, filterY, 36, 16, Component.translatable("cannoncalculator.gui.max_ticks"));
         this.maxTicksBox.setValue(cachedMaxTicks);
-        this.maxTicksBox.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.maxTicksBox.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.maxTicksBox);
 
         this.maxDistBox = new EditBox(this.font, leftColX + 137, filterY, 36, 16, Component.translatable("cannoncalculator.gui.max_dist"));
         this.maxDistBox.setValue(cachedMaxDist);
-        this.maxDistBox.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.maxDistBox.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.maxDistBox);
 
         // Action buttons row: Set Anchor & Calculate
@@ -358,7 +356,7 @@ public final class PigCannonScreen extends Screen {
         this.sortDestBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
             Component.translatable("cannoncalculator.gui.sort.dest.tooltip")
         ));
-        this.sortDestBtn.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.sortDestBtn.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.sortDestBtn);
 
         this.sortTntBtn = Button.builder(Component.literal("TNT"), btn -> this.setSortMode(FtlSortMode.TNT))
@@ -367,7 +365,7 @@ public final class PigCannonScreen extends Screen {
         this.sortTntBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
             Component.translatable("cannoncalculator.gui.sort.tnt.tooltip")
         ));
-        this.sortTntBtn.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.sortTntBtn.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.sortTntBtn);
 
         this.sortTicksBtn = Button.builder(Component.literal("Ticks"), btn -> this.setSortMode(FtlSortMode.TICKS))
@@ -376,12 +374,12 @@ public final class PigCannonScreen extends Screen {
         this.sortTicksBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
             Component.translatable("cannoncalculator.gui.sort.ticks.tooltip")
         ));
-        this.sortTicksBtn.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.sortTicksBtn.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.sortTicksBtn);
 
         this.updateSortButtonLabels();
 
-        // Bottom action buttons: Place Catcher, TP Catcher, Check Encoding, EasyPlace, Rails Toggle, Glow Toggle, Clear, Done
+        // Bottom action buttons
         int bottomY = this.height - 19;
 
         this.tpCatcherBtn = Button.builder(Component.translatable("cannoncalculator.gui.button.tp"), btn -> this.onTpCatcher())
@@ -390,7 +388,7 @@ public final class PigCannonScreen extends Screen {
         this.tpCatcherBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
             Component.translatable("cannoncalculator.gui.button.tp.tooltip")
         ));
-        this.tpCatcherBtn.visible = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+        this.tpCatcherBtn.setVisible((this.currentMode == CannonMode.FTL_PEARL_CANNON));
         this.addRenderableWidget(this.tpCatcherBtn);
 
         this.checkEncodingBtn = Button.builder(Component.translatable("cannoncalculator.gui.button.check"), btn -> this.onCheckEncoding())
@@ -398,36 +396,12 @@ public final class PigCannonScreen extends Screen {
             .build();
         this.addRenderableWidget(this.checkEncodingBtn);
 
-        boolean easyEnabled = (this.easyPlaceManager != null && this.easyPlaceManager.isEnabled());
-        this.easyPlaceBtn = Button.builder(
-            Component.translatable(easyEnabled ? "cannoncalculator.gui.easyplace_btn_on" : "cannoncalculator.gui.easyplace_btn_off"),
-            btn -> this.onToggleEasyPlace()
-        ).bounds(0, 0, 58, 16).build();
-        this.easyPlaceBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
-            Component.translatable(easyEnabled ? "cannoncalculator.gui.easyplace_active" : "cannoncalculator.gui.easyplace_inactive")
-        ));
-        this.addRenderableWidget(this.easyPlaceBtn);
-
-        boolean seqRails = (this.highlightManager != null && this.highlightManager.isSequentialRails());
-        this.railsToggleBtn = Button.builder(
-            Component.translatable(seqRails ? "cannoncalculator.gui.rails_step" : "cannoncalculator.gui.rails_all"),
-            btn -> this.onToggleSequentialRails()
-        ).bounds(0, 0, 42, 16).build();
-        this.railsToggleBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
-            Component.translatable(seqRails ? "cannoncalculator.gui.rails_step_tooltip" : "cannoncalculator.gui.rails_all_tooltip")
-        ));
-        this.addRenderableWidget(this.railsToggleBtn);
-
-        boolean glowOn = state.highlightsVisible();
         if (this.highlightManager != null) {
-            this.highlightManager.setVisible(glowOn);
+            this.highlightManager.setVisible(state.highlightsVisible());
         }
-        this.glowToggleBtn = Button.builder(
-            Component.translatable(glowOn ? "cannoncalculator.gui.glow_on" : "cannoncalculator.gui.glow_off"),
-            btn -> this.onToggleGlow()
-        ).bounds(0, 0, 38, 16).build();
-        this.glowToggleBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("cannoncalculator.gui.glow_tooltip")));
-        this.addRenderableWidget(this.glowToggleBtn);
+        this.settingsBtn = Button.builder(Component.translatable("cannoncalculator.gui.settings"), btn -> this.openSettings())
+            .bounds(0, 0, 64, 16).build();
+        this.addRenderableWidget(this.settingsBtn);
 
         this.clearHighlightBtn = Button.builder(Component.translatable("cannoncalculator.gui.button.clear"), btn -> this.onClearHighlight())
             .bounds(0, 0, 36, 16)
@@ -441,27 +415,20 @@ public final class PigCannonScreen extends Screen {
 
         // Position bottom buttons sequentially
         int btnGap = 2;
-        int easyBtnWidth = 58;
-        if (this.currentMode == CannonMode.FTL_PEARL_CANNON) {
-            int totalWidth = 36 + 42 + easyBtnWidth + 42 + 38 + 36 + 38 + (6 * btnGap);
-            int curX = centerX - totalWidth / 2;
-            this.tpCatcherBtn.setPosition(curX, bottomY); curX += 36 + btnGap;
-            this.checkEncodingBtn.setPosition(curX, bottomY); curX += 42 + btnGap;
-            this.easyPlaceBtn.setPosition(curX, bottomY); curX += easyBtnWidth + btnGap;
-            this.railsToggleBtn.setPosition(curX, bottomY); curX += 42 + btnGap;
-            this.glowToggleBtn.setPosition(curX, bottomY); curX += 38 + btnGap;
-            this.clearHighlightBtn.setPosition(curX, bottomY); curX += 36 + btnGap;
-            this.doneBtn.setPosition(curX, bottomY);
-        } else {
-            int totalWidth = 42 + easyBtnWidth + 42 + 38 + 36 + 38 + (5 * btnGap);
-            int curX = centerX - totalWidth / 2;
-            this.checkEncodingBtn.setPosition(curX, bottomY); curX += 42 + btnGap;
-            this.easyPlaceBtn.setPosition(curX, bottomY); curX += easyBtnWidth + btnGap;
-            this.railsToggleBtn.setPosition(curX, bottomY); curX += 42 + btnGap;
-            this.glowToggleBtn.setPosition(curX, bottomY); curX += 38 + btnGap;
-            this.clearHighlightBtn.setPosition(curX, bottomY); curX += 36 + btnGap;
-            this.doneBtn.setPosition(curX, bottomY);
+        int totalWidth = 42 + 64 + 36 + 38 + 3 * btnGap;
+        boolean isFtl = this.currentMode == CannonMode.FTL_PEARL_CANNON;
+        if (isFtl) totalWidth += 36 + btnGap;
+        int curX = centerX - totalWidth / 2;
+        if (isFtl) {
+            this.tpCatcherBtn.setPosition(curX, bottomY);
+            curX += 36 + btnGap;
         }
+        this.checkEncodingBtn.setPosition(curX, bottomY);
+        curX += 42 + btnGap;
+        this.settingsBtn.setPosition(curX, bottomY);
+        curX += 64 + btnGap;
+        this.clearHighlightBtn.setPosition(curX, bottomY);
+        this.doneBtn.setPosition(curX + 36 + btnGap, bottomY);
 
         if (this.currentMode == CannonMode.FTL_PEARL_CANNON && !this.ftlResults.isEmpty() && this.currentResultIndex >= 0 && this.currentResultIndex < this.ftlResults.size()) {
             FtlCalculationResult res = this.ftlResults.get(this.currentResultIndex);
@@ -528,7 +495,7 @@ public final class PigCannonScreen extends Screen {
                 this.selectedColumn = Math.max(0, Math.min(8, state.ftlSelectedCol()));
                 if (state.ftlCalculation() != null && cachedFtlResults.contains(state.ftlCalculation())) {
                     this.ftlResults = new ArrayList<>(cachedFtlResults);
-                    this.currentResultIndex = Math.min(cachedResultIndex, this.ftlResults.size() - 1);
+                    this.currentResultIndex = this.ftlResults.indexOf(state.ftlCalculation());
                     this.tableScrollOffset = cachedTableScroll;
                 } else {
                     this.ftlResults = new ArrayList<>();
@@ -581,7 +548,7 @@ public final class PigCannonScreen extends Screen {
     private void closeHistoryModal() {
         this.isHistoryOpen = false;
         if (this.historyLabelBox != null) {
-            this.historyLabelBox.visible = false;
+            this.historyLabelBox.setVisible(false);
             this.historyLabelBox.setFocused(false);
         }
         this.setFocused(null);
@@ -591,57 +558,55 @@ public final class PigCannonScreen extends Screen {
 
     private void updateWidgetActiveStates() {
         boolean active = !this.isHistoryOpen;
-        if (this.modeBtn != null) { this.modeBtn.active = active; this.modeBtn.visible = active; }
-        if (this.cannonSizeBtn != null) { this.cannonSizeBtn.active = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON); this.cannonSizeBtn.visible = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON); }
-        if (this.historyBtn != null) { this.historyBtn.active = active; this.historyBtn.visible = active; }
+        if (this.modeBtn != null) { this.modeBtn.active = active; this.modeBtn.setVisible(active); }
+        if (this.cannonSizeBtn != null) { this.cannonSizeBtn.active = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON); this.cannonSizeBtn.setVisible(active && (this.currentMode == CannonMode.FTL_PEARL_CANNON)); }
+        if (this.historyBtn != null) { this.historyBtn.active = active; this.historyBtn.setVisible(active); }
         if (this.destXBox != null) {
             this.destXBox.setEditable(active);
             this.destXBox.active = active;
-            this.destXBox.visible = active;
+            this.destXBox.setVisible(active);
         }
         if (this.destZBox != null) {
             this.destZBox.setEditable(active);
             this.destZBox.active = active;
-            this.destZBox.visible = active;
+            this.destZBox.setVisible(active);
         }
-        if (this.useMyPosBtn != null) { this.useMyPosBtn.active = active; this.useMyPosBtn.visible = active; }
+        if (this.useMyPosBtn != null) { this.useMyPosBtn.active = active; this.useMyPosBtn.setVisible(active); }
         if (this.maxTntBox != null) {
             this.maxTntBox.setEditable(active);
             this.maxTntBox.active = active;
-            this.maxTntBox.visible = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+            this.maxTntBox.setVisible(active && (this.currentMode == CannonMode.FTL_PEARL_CANNON));
         }
         if (this.maxTicksBox != null) {
             this.maxTicksBox.setEditable(active);
             this.maxTicksBox.active = active;
-            this.maxTicksBox.visible = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+            this.maxTicksBox.setVisible(active && (this.currentMode == CannonMode.FTL_PEARL_CANNON));
         }
         if (this.maxDistBox != null) {
             this.maxDistBox.setEditable(active);
             this.maxDistBox.active = active;
-            this.maxDistBox.visible = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+            this.maxDistBox.setVisible(active && (this.currentMode == CannonMode.FTL_PEARL_CANNON));
         }
-        if (this.setAnchorBtn != null) { this.setAnchorBtn.active = active; this.setAnchorBtn.visible = active; }
-        if (this.calculateBtn != null) { this.calculateBtn.active = active; this.calculateBtn.visible = active; }
+        if (this.setAnchorBtn != null) { this.setAnchorBtn.active = active; this.setAnchorBtn.setVisible(active); }
+        if (this.calculateBtn != null) { this.calculateBtn.active = active; this.calculateBtn.setVisible(active); }
         boolean isFtl = (this.currentMode == CannonMode.FTL_PEARL_CANNON);
-        if (this.sortDestBtn != null) { this.sortDestBtn.active = active; this.sortDestBtn.visible = active && isFtl; }
-        if (this.sortTntBtn != null) { this.sortTntBtn.active = active; this.sortTntBtn.visible = active && isFtl; }
-        if (this.sortTicksBtn != null) { this.sortTicksBtn.active = active; this.sortTicksBtn.visible = active && isFtl; }
+        if (this.sortDestBtn != null) { this.sortDestBtn.active = active; this.sortDestBtn.setVisible(active && isFtl); }
+        if (this.sortTntBtn != null) { this.sortTntBtn.active = active; this.sortTntBtn.setVisible(active && isFtl); }
+        if (this.sortTicksBtn != null) { this.sortTicksBtn.active = active; this.sortTicksBtn.setVisible(active && isFtl); }
         if (this.tpCatcherBtn != null) {
             this.tpCatcherBtn.active = active;
-            this.tpCatcherBtn.visible = active && (this.currentMode == CannonMode.FTL_PEARL_CANNON);
+            this.tpCatcherBtn.setVisible(active && (this.currentMode == CannonMode.FTL_PEARL_CANNON));
         }
-        if (this.checkEncodingBtn != null) { this.checkEncodingBtn.active = active; this.checkEncodingBtn.visible = active; }
-        if (this.easyPlaceBtn != null) { this.easyPlaceBtn.active = active; this.easyPlaceBtn.visible = active; }
-        if (this.railsToggleBtn != null) { this.railsToggleBtn.active = active; this.railsToggleBtn.visible = active; }
-        if (this.glowToggleBtn != null) { this.glowToggleBtn.active = active; this.glowToggleBtn.visible = active; }
-        if (this.clearHighlightBtn != null) { this.clearHighlightBtn.active = active; this.clearHighlightBtn.visible = active; }
-        if (this.doneBtn != null) { this.doneBtn.active = active; this.doneBtn.visible = active; }
+        if (this.checkEncodingBtn != null) { this.checkEncodingBtn.active = active; this.checkEncodingBtn.setVisible(active); }
+        if (this.settingsBtn != null) { this.settingsBtn.active = active; this.settingsBtn.setVisible(active); }
+        if (this.clearHighlightBtn != null) { this.clearHighlightBtn.active = active; this.clearHighlightBtn.setVisible(active); }
+        if (this.doneBtn != null) { this.doneBtn.active = active; this.doneBtn.setVisible(active); }
     }
 
     private void updateHistoryLabelBox() {
         if (this.historyLabelBox == null) return;
         if (!this.isHistoryOpen || this.historyInspectedRow < 0 || this.historyInspectedCol < 0) {
-            this.historyLabelBox.visible = false;
+            this.historyLabelBox.setVisible(false);
             return;
         }
         Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
@@ -652,11 +617,11 @@ public final class PigCannonScreen extends Screen {
             this.updatingLabelBox = true;
             this.historyLabelBox.setValue(assigned.label() != null ? assigned.label() : "");
             this.updatingLabelBox = false;
-            this.historyLabelBox.visible = true;
+            this.historyLabelBox.setVisible(true);
             this.historyLabelBox.active = true;
             this.historyLabelBox.setEditable(true);
         } else {
-            this.historyLabelBox.visible = false;
+            this.historyLabelBox.setVisible(false);
         }
     }
 
@@ -722,6 +687,10 @@ public final class PigCannonScreen extends Screen {
     }
 
     private void onCalculate() {
+        onCalculate(null);
+    }
+
+    private void onCalculate(TargetRecord historyTarget) {
         Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
         if (sessionContext.isEmpty()) {
             this.statusMessage = "§cWorld context not available.";
@@ -780,20 +749,27 @@ public final class PigCannonScreen extends Screen {
                 Vec3d pearlPos = new Vec3d(pearlX, FtlConstants.PEARL_Y, pearlZ);
                 Vec3d destPos = new Vec3d(destX, 256.0, destZ);
 
-                this.ftlResults = FTL_CALCULATOR.calculate(
+                List<FtlCalculationResult> results = FTL_CALCULATOR.calculate(
                     pearlPos, destPos, maxTnt, maxTicks, maxDist, this.cannonSize
                 );
 
-                if (this.ftlResults.isEmpty()) {
+                if (results.isEmpty()) {
                     this.statusMessage = "§cNo FTL trajectory found within limits.";
                     return;
                 }
 
+                TargetRecord savedTarget = historyTarget != null ? historyTarget : state.targetHistory().stream()
+                    .filter(target -> isFtlTargetInSelectedSlot(target) && target.destX() == destX && target.destZ() == destZ)
+                    .findFirst().orElse(null);
+                FtlCalculationResult preferred = savedTarget != null ? savedTarget.ftlSolution() : null;
+                if (preferred == null && state.ftlSelectedRow() == this.selectedLevel
+                    && state.ftlSelectedCol() == this.selectedColumn) {
+                    preferred = state.ftlCalculation();
+                }
+                this.currentResultIndex = -1;
+                this.ftlResults = results;
                 this.sortFtlResults();
-
-                this.statusMessage = String.format(java.util.Locale.ROOT,
-                    "§aCalculated from Pearl [%d, %d]! Found %d options.",
-                    (int) Math.floor(pearlX), (int) Math.floor(pearlZ), this.ftlResults.size());
+                int resultIndex = findFtlResult(preferred);
 
                 cachedDestX = this.destXBox.getValue();
                 cachedDestZ = this.destZBox.getValue();
@@ -801,25 +777,19 @@ public final class PigCannonScreen extends Screen {
                 if (this.maxTicksBox != null) cachedMaxTicks = this.maxTicksBox.getValue();
                 if (this.maxDistBox != null) cachedMaxDist = this.maxDistBox.getValue();
                 cachedCannonSize = this.cannonSize;
-                cachedFtlResults = new ArrayList<>(this.ftlResults);
-                cachedResultIndex = 0;
-                cachedTableScroll = 0;
+                int visibleRows = Math.max(1, getTableHeight() / 22);
+                this.tableScrollOffset = Math.min(resultIndex, Math.max(this.tableScrollOffset, resultIndex - visibleRows + 1));
 
-                this.tableScrollOffset = 0;
-                this.currentResultIndex = 0;
-                selectResult(0);
-
-                // Add to history
-                FtlCalculationResult topRes = this.ftlResults.get(0);
-                SessionState latestState = this.stateStore.get(sessionContext.get().environmentKey());
-                TargetRecord existingFtl = findTargetForSlot(latestState.targetHistory(), this.selectedLevel, this.selectedColumn, CannonMode.FTL_PEARL_CANNON);
-                String ftlLabel = (existingFtl != null && existingFtl.label() != null) ? existingFtl.label() : "";
+                TargetRecord existingFtl = savedTarget != null ? savedTarget
+                    : findTargetForSlot(state.targetHistory(), this.selectedLevel, this.selectedColumn, CannonMode.FTL_PEARL_CANNON);
+                String ftlLabel = existingFtl != null && existingFtl.label() != null ? existingFtl.label() : "";
+                FtlCalculationResult solution = this.ftlResults.get(resultIndex);
                 TargetRecord rec = new TargetRecord(
-                    (int) Math.round(destX), (int) Math.round(destZ), CannonMode.FTL_PEARL_CANNON,
+                    destX, destZ, CannonMode.FTL_PEARL_CANNON,
                     this.selectedLevel, this.selectedColumn,
-                    topRes.distance(), System.currentTimeMillis(), ftlLabel
+                    solution.distance(), System.currentTimeMillis(), ftlLabel, solution
                 );
-                this.stateStore.set(sessionContext.get().environmentKey(), latestState.addTarget(rec));
+                selectResult(resultIndex, rec);
             } else {
                 cachedDestX = this.destXBox.getValue();
                 cachedDestZ = this.destZBox.getValue();
@@ -857,10 +827,25 @@ public final class PigCannonScreen extends Screen {
         }
     }
 
-    private void selectResult(int idx) {
+    private boolean isFtlTargetInSelectedSlot(TargetRecord target) {
+        return target.mode() == CannonMode.FTL_PEARL_CANNON
+            && target.row() == this.selectedLevel && target.col() == this.selectedColumn;
+    }
+
+    private int findFtlResult(FtlCalculationResult preferred) {
+        if (preferred != null) {
+            int exactIndex = this.ftlResults.indexOf(preferred);
+            if (exactIndex >= 0) return exactIndex;
+            for (int i = 0; preferred.encodingData() != null && i < this.ftlResults.size(); i++) {
+                if (preferred.encodingData().equals(this.ftlResults.get(i).encodingData())) return i;
+            }
+        }
+        return 0;
+    }
+
+    private void selectResult(int idx, TargetRecord target) {
         if (this.ftlResults.isEmpty() || idx < 0 || idx >= this.ftlResults.size()) return;
         this.currentResultIndex = idx;
-        cachedResultIndex = idx;
         cachedTableScroll = this.tableScrollOffset;
         FtlCalculationResult res = this.ftlResults.get(idx);
 
@@ -870,6 +855,14 @@ public final class PigCannonScreen extends Screen {
             SessionState updatedState = state.withMode(CannonMode.FTL_PEARL_CANNON)
                 .withFtlCalculation(res)
                 .withFtlSelectedSlot(this.selectedLevel, this.selectedColumn);
+            if (target != null) {
+                updatedState = updatedState.addTarget(target);
+            } else if (!res.equals(state.ftlCalculation()) && state.ftlCalculation() != null) {
+                TargetRecord previous = state.targetHistory().stream()
+                    .filter(record -> isFtlTargetInSelectedSlot(record) && state.ftlCalculation().equals(record.ftlSolution()))
+                    .findFirst().orElse(null);
+                if (previous != null) updatedState = updatedState.addTarget(previous.withFtlSolution(res));
+            }
             this.stateStore.set(sessionContext.get().environmentKey(), updatedState);
             this.highlightManager.applyFtl(sessionContext.get(), updatedState, res, this.selectedLevel, this.selectedColumn);
         }
@@ -889,7 +882,7 @@ public final class PigCannonScreen extends Screen {
         this.sortFtlResults();
         this.updateSortButtonLabels();
         if (!this.ftlResults.isEmpty() && this.currentResultIndex >= 0 && this.currentResultIndex < this.ftlResults.size()) {
-            selectResult(this.currentResultIndex);
+            selectResult(this.currentResultIndex, null);
         }
     }
 
@@ -951,7 +944,6 @@ public final class PigCannonScreen extends Screen {
             int newIdx = this.ftlResults.indexOf(selected);
             if (newIdx >= 0) {
                 this.currentResultIndex = newIdx;
-                cachedResultIndex = newIdx;
             }
         }
 
@@ -1048,52 +1040,12 @@ public final class PigCannonScreen extends Screen {
         this.statusMessage = "§eEncoding calculation cleared.";
     }
 
-    private void onToggleGlow() {
-        if (this.highlightManager == null) return;
-        boolean newVis = !this.highlightManager.isVisible();
-        this.highlightManager.setVisible(newVis);
-        if (this.glowToggleBtn != null) {
-            this.glowToggleBtn.setMessage(Component.translatable(newVis ? "cannoncalculator.gui.glow_on" : "cannoncalculator.gui.glow_off"));
-        }
-
-        Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
-        if (sessionContext.isPresent()) {
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey()).withHighlightsVisible(newVis);
-            this.stateStore.set(sessionContext.get().environmentKey(), state);
-        }
-        this.statusMessage = newVis ? "§aWorld hologram glowing enabled." : "§eWorld hologram glowing hidden.";
-    }
-
-    private void onToggleEasyPlace() {
-        if (this.easyPlaceManager == null) return;
-        boolean enabled = this.easyPlaceManager.toggle();
-        this.easyPlaceBtn.setMessage(Component.translatable(enabled ? "cannoncalculator.gui.easyplace_btn_on" : "cannoncalculator.gui.easyplace_btn_off"));
-        this.easyPlaceBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
-            Component.translatable(enabled ? "cannoncalculator.gui.easyplace_active" : "cannoncalculator.gui.easyplace_inactive")
-        ));
-        Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
-        if (sessionContext.isPresent()) {
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey()).withEasyPlace(enabled);
-            this.stateStore.set(sessionContext.get().environmentKey(), state);
-        }
-        this.statusMessage = enabled ? "§a✔ EasyPlace enabled." : "§cEasyPlace disabled.";
-    }
-
-    private void onToggleSequentialRails() {
-        if (this.highlightManager == null) return;
-        boolean enabled = this.highlightManager.toggleSequentialRails();
-        this.railsToggleBtn.setMessage(Component.translatable(enabled ? "cannoncalculator.gui.rails_step" : "cannoncalculator.gui.rails_all"));
-        this.railsToggleBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
-            Component.translatable(enabled ? "cannoncalculator.gui.rails_step_tooltip" : "cannoncalculator.gui.rails_all_tooltip")
-        ));
-        Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
-        if (sessionContext.isPresent()) {
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey()).withSequentialRails(enabled);
-            this.stateStore.set(sessionContext.get().environmentKey(), state);
-        }
-        this.statusMessage = enabled
-            ? "§a✔ Rails: Step (only render after placing supporting block)."
-            : "§eRails: All (all ghost rails render immediately).";
+    private void openSettings() {
+        cachedDestX = this.destXBox.getValue();
+        cachedDestZ = this.destZBox.getValue();
+        cachedMaxTicks = this.maxTicksBox.getValue();
+        cachedMaxDist = this.maxDistBox.getValue();
+        this.minecraft.gui.setScreen(new CannonSettingsScreen(this, this.stateStore, this.highlightManager, this.easyPlaceManager));
     }
 
     private void onCheckEncoding() {
@@ -1198,7 +1150,7 @@ public final class PigCannonScreen extends Screen {
             }
 
             // Check historyLabelBox click
-            if (this.historyLabelBox != null && this.historyLabelBox.visible) {
+            if (this.historyLabelBox != null && this.historyLabelBox.isVisible()) {
                 if (this.historyLabelBox.mouseClicked(event, doubleClick)) {
                     this.setFocused(this.historyLabelBox);
                     return true;
@@ -1242,8 +1194,8 @@ public final class PigCannonScreen extends Screen {
                 if (mouseX >= btnX && mouseX < btnX + btnW && mouseY >= btnY && mouseY < btnY + btnH && this.historyInspectedRow >= 0) {
                     TargetRecord assigned = findTargetForSlot(history, this.historyInspectedRow, this.historyInspectedCol, this.currentMode);
                     if (assigned != null) {
-                        loadTargetRecord(assigned);
                         closeHistoryModal();
+                        if (!isActiveFtlTarget(state, assigned)) loadTargetRecord(assigned);
                         return true;
                     } else {
                         this.selectedLevel = this.historyInspectedRow;
@@ -1286,8 +1238,8 @@ public final class PigCannonScreen extends Screen {
                         } else {
                             // Clicked row body
                             if (doubleClick) {
-                                loadTargetRecord(chosen);
                                 closeHistoryModal();
+                                if (!isActiveFtlTarget(state, chosen)) loadTargetRecord(chosen);
                                 return true;
                             } else {
                                 this.historyInspectedRow = chosen.row();
@@ -1316,7 +1268,7 @@ public final class PigCannonScreen extends Screen {
                 int rowHeight = 22;
                 int clickedIndex = this.tableScrollOffset + (int) ((mouseY - tableY) / rowHeight);
                 if (clickedIndex >= 0 && clickedIndex < this.ftlResults.size()) {
-                    selectResult(clickedIndex);
+                    selectResult(clickedIndex, null);
                     return true;
                 }
             }
@@ -1371,13 +1323,15 @@ public final class PigCannonScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         if (this.isHistoryOpen) {
             renderHistoryModal(graphics, mouseX, mouseY);
             return;
         }
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
 
         int centerX = this.width / 2;
         int leftColX = getLeftColX();
@@ -1719,10 +1673,10 @@ public final class PigCannonScreen extends Screen {
         boolean modeChanged = (this.currentMode != rec.mode());
         this.currentMode = rec.mode();
         cachedMode = this.currentMode;
-        if (this.destXBox != null) this.destXBox.setValue(String.valueOf(rec.destX()));
-        if (this.destZBox != null) this.destZBox.setValue(String.valueOf(rec.destZ()));
-        cachedDestX = String.valueOf(rec.destX());
-        cachedDestZ = String.valueOf(rec.destZ());
+        if (this.destXBox != null) this.destXBox.setValue(rec.destXText());
+        if (this.destZBox != null) this.destZBox.setValue(rec.destZText());
+        cachedDestX = rec.destXText();
+        cachedDestZ = rec.destZText();
         this.selectedLevel = Math.max(0, Math.min(3, rec.row()));
         this.selectedColumn = Math.max(0, Math.min(8, rec.col()));
         cachedSelectedLevel = this.selectedLevel;
@@ -1733,7 +1687,7 @@ public final class PigCannonScreen extends Screen {
             this.init();
         }
 
-        this.onCalculate();
+        this.onCalculate(rec);
 
         if (rec.label() != null && !rec.label().isBlank()) {
             Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
@@ -1746,13 +1700,18 @@ public final class PigCannonScreen extends Screen {
 
         String modeTag = (rec.mode() == CannonMode.FTL_PEARL_CANNON) ? "FTL" : "Pig";
         String loadedMsg = String.format(java.util.Locale.ROOT,
-            "§a✔ Loaded [%s] Lamp L%d C%d -> Dest [%d, %d] (%.0fm) - Encoding Active!",
-            modeTag, this.selectedLevel, this.selectedColumn + 1, rec.destX(), rec.destZ(), rec.distance());
+            "§a✔ Loaded [%s] Lamp L%d C%d -> Dest [%s, %s] (%.0fm) - Encoding Active!",
+            modeTag, this.selectedLevel, this.selectedColumn + 1, rec.destXText(), rec.destZText(), rec.distance());
         this.statusMessage = loadedMsg;
 
         if (this.minecraft.player != null) {
             this.minecraft.player.sendOverlayMessage(Component.literal(loadedMsg));
         }
+    }
+
+    private boolean isActiveFtlTarget(SessionState state, TargetRecord target) {
+        return this.currentMode == CannonMode.FTL_PEARL_CANNON && isFtlTargetInSelectedSlot(target)
+            && target.ftlSolution() != null && target.ftlSolution().equals(state.ftlCalculation());
     }
 
     private static TargetRecord findTargetForSlot(List<TargetRecord> history, int row, int col) {
@@ -1840,7 +1799,7 @@ public final class PigCannonScreen extends Screen {
                 }
                 if (isHovered) {
                     String hoverTip = (assigned != null)
-                        ? String.format(java.util.Locale.ROOT, "§6L%d C%d: §eX=%d, Z=%d §7(Click to inspect)", row, col + 1, assigned.destX(), assigned.destZ())
+                        ? String.format(java.util.Locale.ROOT, "§6L%d C%d: §eX=%s, Z=%s §7(Click to inspect)", row, col + 1, assigned.destXText(), assigned.destZText())
                         : String.format(java.util.Locale.ROOT, "§6L%d C%d: §7Empty (Click to inspect)", row, col + 1);
                     graphics.setTooltipForNextFrame(Component.literal(hoverTip), mouseX, mouseY);
                 }
@@ -1866,7 +1825,7 @@ public final class PigCannonScreen extends Screen {
         if (inspectedTarget != null) {
             String tag = (inspectedTarget.mode() == CannonMode.FTL_PEARL_CANNON) ? "§b[FTL Pearl]" : "§d[Pig Cannon]";
             graphics.text(this.font, Component.literal("§7Mode: " + tag), infoX + 6, infoY + 17, 0xFFDDDDDD);
-            graphics.text(this.font, Component.literal(String.format(java.util.Locale.ROOT, "§aDest: §eX=%d, Z=%d §7(%.0fm)", inspectedTarget.destX(), inspectedTarget.destZ(), inspectedTarget.distance())), infoX + 6, infoY + 28, 0xFF55FF55);
+            graphics.text(this.font, Component.literal(String.format(java.util.Locale.ROOT, "§aDest: §eX=%s, Z=%s §7(%.0fm)", inspectedTarget.destXText(), inspectedTarget.destZText(), inspectedTarget.distance())), infoX + 6, infoY + 28, 0xFF55FF55);
 
             // Editable custom label
             graphics.text(this.font, Component.translatable("cannoncalculator.gui.slot_name"), infoX + 6, infoY + 42, 0xFFFFA000);
@@ -1876,8 +1835,8 @@ public final class PigCannonScreen extends Screen {
                 int labelW = infoW - 46;
                 this.historyLabelBox.setPosition(labelX, labelY);
                 this.historyLabelBox.setWidth(labelW);
-                this.historyLabelBox.visible = true;
-                this.historyLabelBox.extractWidgetRenderState(graphics, mouseX, mouseY, 0.0f);
+                this.historyLabelBox.setVisible(true);
+                this.historyLabelBox.extractRenderState(graphics);
             }
 
             int btnX = infoX + 6;
@@ -1887,13 +1846,13 @@ public final class PigCannonScreen extends Screen {
             boolean btnHover = (mouseX >= btnX && mouseX < btnX + btnW && mouseY >= btnY && mouseY < btnY + btnH);
             graphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnHover ? 0xFF2E7D32 : 0xFF1B5E20);
             graphics.outline(btnX, btnY, btnW, btnH, btnHover ? 0xFF81C784 : 0xFF4CAF50);
-            Component btnComp = isCurrentInspected
+            Component btnComp = isActiveFtlTarget(state, inspectedTarget)
                 ? Component.translatable("cannoncalculator.gui.slot_active_close")
                 : Component.translatable("cannoncalculator.gui.slot_apply");
             graphics.centeredText(this.font, btnComp, btnX + btnW / 2, btnY + 7, 0xFFFFFFFF);
         } else {
             if (this.historyLabelBox != null) {
-                this.historyLabelBox.visible = false;
+                this.historyLabelBox.setVisible(false);
             }
             graphics.text(this.font, Component.translatable("cannoncalculator.gui.status_empty"), infoX + 6, infoY + 20, 0xFF888888);
             graphics.text(this.font, Component.translatable("cannoncalculator.gui.no_past_target"), infoX + 6, infoY + 32, 0xFF888888);
@@ -1957,9 +1916,9 @@ public final class PigCannonScreen extends Screen {
             String tag = (rec.mode() == CannonMode.FTL_PEARL_CANNON) ? "§b[FTL]" : "§d[Pig]";
             String line;
             if (rec.label() != null && !rec.label().isBlank()) {
-                line = String.format(java.util.Locale.ROOT, "%s §e\"%s\" §7(L%d C%d -> X=%d, Z=%d)", tag, rec.label(), rec.row(), rec.col() + 1, rec.destX(), rec.destZ());
+                line = String.format(java.util.Locale.ROOT, "%s §e\"%s\" §7(L%d C%d -> X=%s, Z=%s)", tag, rec.label(), rec.row(), rec.col() + 1, rec.destXText(), rec.destZText());
             } else {
-                line = String.format(java.util.Locale.ROOT, "%s §eL%d C%d §7-> §fX=%d, Z=%d §7(%.0fm)", tag, rec.row(), rec.col() + 1, rec.destX(), rec.destZ(), rec.distance());
+                line = String.format(java.util.Locale.ROOT, "%s §eL%d C%d §7-> §fX=%s, Z=%s §7(%.0fm)", tag, rec.row(), rec.col() + 1, rec.destXText(), rec.destZText(), rec.distance());
             }
             graphics.text(this.font, Component.literal(line), panelX + 14, curY + 4, 0xFFFFFFFF);
 
@@ -2072,7 +2031,6 @@ public final class PigCannonScreen extends Screen {
         cachedMode = this.currentMode;
         cachedSelectedLevel = this.selectedLevel;
         cachedSelectedCol = this.selectedColumn;
-        cachedResultIndex = this.currentResultIndex;
         cachedTableScroll = this.tableScrollOffset;
         if (!this.ftlResults.isEmpty()) {
             cachedFtlResults = new ArrayList<>(this.ftlResults);

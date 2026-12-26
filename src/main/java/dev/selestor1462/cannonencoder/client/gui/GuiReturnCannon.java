@@ -30,6 +30,7 @@ import fi.dy.masa.malilib.gui.GuiTextFieldDouble;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.GuiTextFieldInteger;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetCheckBox;
 import fi.dy.masa.malilib.gui.Message.MessageType;
@@ -608,7 +609,7 @@ public class GuiReturnCannon extends GuiBase {
             String debugLabel = "\u00a7b" + StringUtils.translate("schematic_tiling.gui.cannon.button.debug_menu");
             int debugBtnW = Math.max(85, this.getStringWidth(debugLabel) + 12);
             ButtonGeneric debugBtn = new ButtonGeneric(startX + dialogWidth - 15 - debugBtnW, startY + 5, debugBtnW, 18, debugLabel);
-            this.addButton(debugBtn, (btn, mouse) -> {
+            this.addButton(debugBtn, (IButtonActionListener) (btn, mouse) -> {
                 this.saveGuiState();
                 GuiBase.openGui(new GuiReturnCannonDebug(this, this.settings));
             });
@@ -649,7 +650,7 @@ public class GuiReturnCannon extends GuiBase {
         this.addTextField(this.startZField, null);
 
         ButtonGeneric toPlayerBtn = new ButtonGeneric(col1X + 148, y, 58, 18, StringUtils.translate("schematic_tiling.gui.cannon.button.to_player"));
-        this.addButton(toPlayerBtn, (btn, mouse) -> {
+        this.addButton(toPlayerBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.mc != null && this.mc.player != null) {
                 BlockPos playerPos = this.mc.player.blockPosition();
                 this.startXField.setTextWrapper(String.valueOf(playerPos.getX()));
@@ -675,7 +676,7 @@ public class GuiReturnCannon extends GuiBase {
         toPlayerDestBtn.setHoverStrings(
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.dest_to_player"),
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.dest_to_player_desc"));
-        this.addButton(toPlayerDestBtn, (btn, mouse) -> {
+        this.addButton(toPlayerDestBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.mc != null && this.mc.player != null) {
                 double px = this.mc.player.getX();
                 double pz = this.mc.player.getZ();
@@ -693,7 +694,7 @@ public class GuiReturnCannon extends GuiBase {
         destsBtn.setHoverStrings(
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.saved_destinations"),
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.saved_destinations_desc"));
-        this.addButton(destsBtn, (btn, mouse) -> {
+        this.addButton(destsBtn, (IButtonActionListener) (btn, mouse) -> {
             this.saveGuiState();
             double curDblX = 0.0;
             double curDblZ = 0.0;
@@ -716,7 +717,7 @@ public class GuiReturnCannon extends GuiBase {
         // --- Aligner Facing & Mirror ---
         String facingName = StringUtils.translate("schematic_tiling.direction." + this.alignerFacing.name().toLowerCase(Locale.ROOT));
         this.alignerFacingBtn = new ButtonGeneric(col1X + 44, y, 48, 18, facingName);
-        this.addButton(this.alignerFacingBtn, (btn, mouse) -> {
+        this.addButton(this.alignerFacingBtn, (IButtonActionListener) (btn, mouse) -> {
             PearlCalculator.Direction[] dirs = PearlCalculator.Direction.values();
             int next = (this.alignerFacing.ordinal() + 1) % dirs.length;
             this.alignerFacing = dirs[next];
@@ -728,7 +729,7 @@ public class GuiReturnCannon extends GuiBase {
         });
 
         this.mirrorAlignerBtn = new ButtonGeneric(col1X + 96, y, 110, 18, this.getMirrorBtnLabel());
-        this.addButton(this.mirrorAlignerBtn, (btn, mouse) -> {
+        this.addButton(this.mirrorAlignerBtn, (IButtonActionListener) (btn, mouse) -> {
             this.mirrorMode = this.mirrorMode.next();
             this.mirrorAlignerBtn.setDisplayString(this.getMirrorBtnLabel());
             this.saveGuiState();
@@ -740,13 +741,13 @@ public class GuiReturnCannon extends GuiBase {
         placeAlignerBtn.setHoverStrings(
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.place_aligner_title"),
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.place_aligner_desc"));
-        this.addButton(placeAlignerBtn, (btn, mouse) -> this.placeAlignerSchematic());
+        this.addButton(placeAlignerBtn, (IButtonActionListener) (btn, mouse) -> this.placeAlignerSchematic());
 
         ButtonGeneric fromPlacementBtn = new ButtonGeneric(col1X + 105, y, 101, 18, StringUtils.translate("schematic_tiling.gui.cannon.button.from_placement"));
         fromPlacementBtn.setHoverStrings(
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.from_placement_title"),
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.from_placement_desc"));
-        this.addButton(fromPlacementBtn, (btn, mouse) -> this.syncFromPlacement());
+        this.addButton(fromPlacementBtn, (IButtonActionListener) (btn, mouse) -> this.syncFromPlacement());
         y += 21;
 
         // --- Max TNT & Ticks ---
@@ -782,7 +783,7 @@ public class GuiReturnCannon extends GuiBase {
 
         // --- Calculate Button ---
         ButtonGeneric calcBtn = new ButtonGeneric(col1X, y, 206, 20, StringUtils.translate("schematic_tiling.gui.cannon.button.calculate_solutions"));
-        this.addButton(calcBtn, (btn, mouse) -> this.runCalculation());
+        this.addButton(calcBtn, (IButtonActionListener) (btn, mouse) -> this.runCalculation());
 
         // --- Results Pagination Buttons (Right Side) ---
         int resultsX = startX + 240;
@@ -792,7 +793,7 @@ public class GuiReturnCannon extends GuiBase {
 
         ButtonGeneric prevBtn = new ButtonGeneric(resultsX, navY, 114, 18, StringUtils.translate("schematic_tiling.gui.cannon.button.prev"));
         prevBtn.setEnabled(this.page > 0);
-        this.addButton(prevBtn, (btn, mouse) -> {
+        this.addButton(prevBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.page > 0) {
                 this.page--;
                 this.saveGuiState();
@@ -803,7 +804,7 @@ public class GuiReturnCannon extends GuiBase {
         int maxPage = Math.max(0, (this.solutions.size() - 1) / RESULTS_PER_PAGE);
         ButtonGeneric nextBtn = new ButtonGeneric(resultsX + 121, navY, 114, 18, StringUtils.translate("schematic_tiling.gui.cannon.button.next"));
         nextBtn.setEnabled(this.page < maxPage);
-        this.addButton(nextBtn, (btn, mouse) -> {
+        this.addButton(nextBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.page < maxPage) {
                 this.page++;
                 this.saveGuiState();
@@ -816,17 +817,17 @@ public class GuiReturnCannon extends GuiBase {
         String distName = StringUtils.translate("schematic_tiling.gui.cannon.button.sort_dist");
         String distLabel = (this.sortMode == SortMode.DISTANCE) ? (this.sortAscending ? "\u00a7e" + distName + " \u25b2" : "\u00a7e" + distName + " \u25bc") : distName;
         ButtonGeneric btnDist = new ButtonGeneric(resultsX, sortBtnY, 48, 18, distLabel);
-        this.addButton(btnDist, (btn, mouse) -> this.setSortMode(SortMode.DISTANCE));
+        this.addButton(btnDist, (IButtonActionListener) (btn, mouse) -> this.setSortMode(SortMode.DISTANCE));
 
         String tntName = StringUtils.translate("schematic_tiling.gui.cannon.button.sort_tnt");
         String tntLabel = (this.sortMode == SortMode.TNT) ? (this.sortAscending ? "\u00a7e" + tntName + " \u25b2" : "\u00a7e" + tntName + " \u25bc") : tntName;
         ButtonGeneric btnTnt = new ButtonGeneric(resultsX + 51, sortBtnY, 46, 18, tntLabel);
-        this.addButton(btnTnt, (btn, mouse) -> this.setSortMode(SortMode.TNT));
+        this.addButton(btnTnt, (IButtonActionListener) (btn, mouse) -> this.setSortMode(SortMode.TNT));
 
         String ticksName = StringUtils.translate("schematic_tiling.gui.cannon.button.sort_ticks");
         String ticksLabel = (this.sortMode == SortMode.TICKS) ? (this.sortAscending ? "\u00a7e" + ticksName + " \u25b2" : "\u00a7e" + ticksName + " \u25bc") : ticksName;
         ButtonGeneric btnTicks = new ButtonGeneric(resultsX + 100, sortBtnY, 48, 18, ticksLabel);
-        this.addButton(btnTicks, (btn, mouse) -> this.setSortMode(SortMode.TICKS));
+        this.addButton(btnTicks, (IButtonActionListener) (btn, mouse) -> this.setSortMode(SortMode.TICKS));
 
         this.checkboxSafeOnly = new WidgetCheckBox(resultsX + 154, sortBtnY + 2, Icons.CHECKBOX_UNSELECTED, Icons.CHECKBOX_SELECTED,
                 StringUtils.translate("schematic_tiling.gui.cannon.checkbox.safe_only"),
@@ -900,7 +901,7 @@ public class GuiReturnCannon extends GuiBase {
             if (isSelected) {
                 rowBtn.setEnabled(false);
             }
-            this.addButton(rowBtn, (btn, mouse) -> {
+            this.addButton(rowBtn, (IButtonActionListener) (btn, mouse) -> {
                 this.selectedSolutionIndex = solIdx;
                 CalculationResult sel = this.solutions.get(solIdx);
                 if (sel != null && sel.direction != null) {
@@ -989,7 +990,7 @@ public class GuiReturnCannon extends GuiBase {
                         : StringUtils.translate("schematic_tiling.gui.cannon.hover.check_route_desc")
         );
         final boolean currentlyTracking = isTrackingRoute;
-        this.addButton(checkRouteBtn, (btn, mouse) -> {
+        this.addButton(checkRouteBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.selectedSolutionIndex >= 0 && this.selectedSolutionIndex < this.solutions.size()) {
                 CalculationResult sel = this.solutions.get(this.selectedSolutionIndex);
                 boolean shift = GuiBase.isShiftDown();
@@ -1036,7 +1037,7 @@ public class GuiReturnCannon extends GuiBase {
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.ticks"),
                 StringUtils.translate("schematic_tiling.gui.cannon.hover.ticks_desc")
         );
-        this.addButton(ticksBtn, (btn, mouse) -> {
+        this.addButton(ticksBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.selectedSolutionIndex >= 0 && this.selectedSolutionIndex < this.solutions.size()) {
                 CalculationResult sel = this.solutions.get(this.selectedSolutionIndex);
                 SimulationResult sim = this.getOrRunSimulation(sel);
@@ -1053,7 +1054,7 @@ public class GuiReturnCannon extends GuiBase {
                 : StringUtils.translate("schematic_tiling.gui.cannon.button.draw_line");
         ButtonGeneric lineBtn = new ButtonGeneric(startX + 165, row1Y, 85, 20, lineLabel);
         lineBtn.setEnabled(hasSol);
-        this.addButton(lineBtn, (btn, mouse) -> {
+        this.addButton(lineBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.selectedSolutionIndex >= 0 && this.selectedSolutionIndex < this.solutions.size()) {
                 CalculationResult sel = this.solutions.get(this.selectedSolutionIndex);
                 SimulationResult sim = this.getOrRunSimulation(sel);
@@ -1066,14 +1067,14 @@ public class GuiReturnCannon extends GuiBase {
         });
 
         ButtonRgbPalette paletteBtn = new ButtonRgbPalette(startX + 253, row1Y, 20, 20, blockPalette);
-        this.addButton(paletteBtn, (btn, mouse) -> {
+        this.addButton(paletteBtn, (IButtonActionListener) (btn, mouse) -> {
             this.saveGuiState();
             GuiBase.openGui(new GuiCannonBlockPalette(this, blockPalette));
         });
 
         ButtonGeneric setblockBtn = new ButtonGeneric(startX + 276, row1Y, 110, 20, StringUtils.translate("schematic_tiling.gui.cannon.button.setblock_catch"));
         setblockBtn.setEnabled(hasSol && !dev.selestor1462.cannonencoder.client.util.CatchBlockPlacer.isRunning());
-        this.addButton(setblockBtn, (btn, mouse) -> {
+        this.addButton(setblockBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.selectedSolutionIndex >= 0 && this.selectedSolutionIndex < this.solutions.size() && this.mc != null && this.mc.player != null) {
                 CalculationResult sel = this.solutions.get(this.selectedSolutionIndex);
                 BlockPos cp = sel.catchBlockPos;
@@ -1084,7 +1085,7 @@ public class GuiReturnCannon extends GuiBase {
         });
 
         ButtonGeneric closeBtn = new ButtonGeneric(startX + dialogWidth - 75, row1Y, 60, 20, StringUtils.translate("schematic_tiling.gui.cannon.button.close"));
-        this.addButton(closeBtn, (btn, mouse) -> {
+        this.addButton(closeBtn, (IButtonActionListener) (btn, mouse) -> {
             this.saveGuiState();
             GuiBase.openGui(this.parent);
         });
@@ -1094,11 +1095,11 @@ public class GuiReturnCannon extends GuiBase {
 
         ButtonGeneric assembleBtn = new ButtonGeneric(startX + 15, row2Y, 130, 20, StringUtils.translate("schematic_tiling.gui.cannon.button.generate_schem"));
         assembleBtn.setEnabled(hasSol);
-        this.addButton(assembleBtn, (btn, mouse) -> this.generateSchematic());
+        this.addButton(assembleBtn, (IButtonActionListener) (btn, mouse) -> this.generateSchematic());
 
         ButtonGeneric copyLandingBtn = new ButtonGeneric(startX + 150, row2Y, 115, 20, StringUtils.translate("schematic_tiling.gui.cannon.button.copy_landing"));
         copyLandingBtn.setEnabled(hasSol);
-        this.addButton(copyLandingBtn, (btn, mouse) -> {
+        this.addButton(copyLandingBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.selectedSolutionIndex >= 0 && this.selectedSolutionIndex < this.solutions.size() && this.mc != null) {
                 CalculationResult sel = this.solutions.get(this.selectedSolutionIndex);
                 String landingStr = String.format(Locale.ROOT, "%.2f %.2f %.2f",
@@ -1114,7 +1115,7 @@ public class GuiReturnCannon extends GuiBase {
 
         ButtonGeneric copyCatchBtn = new ButtonGeneric(startX + 270, row2Y, 115, 20, StringUtils.translate("schematic_tiling.gui.cannon.button.copy_catch"));
         copyCatchBtn.setEnabled(hasSol);
-        this.addButton(copyCatchBtn, (btn, mouse) -> {
+        this.addButton(copyCatchBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.selectedSolutionIndex >= 0 && this.selectedSolutionIndex < this.solutions.size() && this.mc != null) {
                 CalculationResult sel = this.solutions.get(this.selectedSolutionIndex);
                 this.mc.keyboardHandler.setClipboard(String.format(Locale.ROOT, "%d %d %d",
@@ -1333,8 +1334,8 @@ public class GuiReturnCannon extends GuiBase {
     }
 
     @Override
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY) {
-        super.drawScreenBackground(ctx, mouseX, mouseY);
+    protected void drawScreenBackground(GuiContext ctx) {
+        super.drawScreenBackground(ctx);
         RenderUtils.drawRect(ctx, 0, 0, this.getScreenWidth(), this.getScreenHeight(), 0x80000000);
 
         int dialogWidth = DIALOG_WIDTH;
@@ -1355,7 +1356,7 @@ public class GuiReturnCannon extends GuiBase {
     }
 
     @Override
-    protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks) {
+    protected void drawContents(GuiContext ctx) {
         int dialogWidth = DIALOG_WIDTH;
         int dialogHeight = DIALOG_HEIGHT;
         int startX = (this.getScreenWidth() - dialogWidth) / 2;
@@ -1649,9 +1650,9 @@ public class GuiReturnCannon extends GuiBase {
         }
 
         @Override
-        protected IButtonActionListener createButtonListener(GuiSchematicSaveBase.ButtonType type) {
+        protected IButtonActionHandler createButtonListener(GuiSchematicSaveBase.ButtonType type) {
             if (type == GuiSchematicSaveBase.ButtonType.SAVE) {
-                return (button, mouseButton) -> {
+                return (IButtonActionListener) (button, mouseButton) -> {
                     if (this.getListWidget() == null) {
                         return;
                     }
@@ -1756,7 +1757,7 @@ public class GuiReturnCannon extends GuiBase {
         }
 
         @Override
-        public void render(GuiContext ctx, int mouseX, int mouseY, boolean unused) {
+        public void render(GuiContext ctx, boolean selected) {
             this.setDisplayString("");
 
             this.clearHoverStrings();
@@ -1769,7 +1770,7 @@ public class GuiReturnCannon extends GuiBase {
             this.hoverStrings.add("\u00a77" + StringUtils.translate("schematic_tiling.gui.cannon.palette.cat.nether_wood") + ": \u00a7f" + this.palette.getSelectedNetherWood().displayName);
             this.hoverStrings.add("\u00a78" + StringUtils.translate("schematic_tiling.gui.cannon.palette.hover_hint"));
 
-            super.render(ctx, mouseX, mouseY, unused);
+            super.render(ctx, selected);
             if (!this.visible) return;
 
             // Draw RGB rainbow bar along bottom of button

@@ -16,6 +16,7 @@ import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetCheckBox;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.RenderUtils;
@@ -99,10 +100,10 @@ public class GuiReturnCannonDebug extends GuiBase {
 
         // --- Batch Generation Buttons ---
         ButtonGeneric btnGen6 = new ButtonGeneric(startX + 15, y, 220, 20, "\u00a7a" + StringUtils.translate("schematic_tiling.gui.cannon_debug.button.gen_all_quadrant"));
-        this.addButton(btnGen6, (btn, mouse) -> this.generateAllQuadrantTests());
+        this.addButton(btnGen6, (IButtonActionListener) (btn, mouse) -> this.generateAllQuadrantTests());
 
         ButtonGeneric btnGen4 = new ButtonGeneric(startX + 245, y, 220, 20, "\u00a7e" + StringUtils.translate("schematic_tiling.gui.cannon_debug.button.gen_cardinal_player"));
-        this.addButton(btnGen4, (btn, mouse) -> this.generateCardinalTestsAtPlayer());
+        this.addButton(btnGen4, (IButtonActionListener) (btn, mouse) -> this.generateCardinalTestsAtPlayer());
 
         y += 28;
 
@@ -113,7 +114,7 @@ public class GuiReturnCannonDebug extends GuiBase {
             int rowY = presetStartY + (i * 24);
 
             ButtonGeneric loadBtn = new ButtonGeneric(startX + 345, rowY, 58, 20, StringUtils.translate("schematic_tiling.gui.cannon_debug.button.load_gui"));
-            this.addButton(loadBtn, (btn, mouse) -> {
+            this.addButton(loadBtn, (IButtonActionListener) (btn, mouse) -> {
                 if (this.parent != null) {
                     this.parent.loadPresetAndCalculate(
                             spec.startX, spec.startZ,
@@ -135,7 +136,7 @@ public class GuiReturnCannonDebug extends GuiBase {
             });
 
             ButtonGeneric buildBtn = new ButtonGeneric(startX + 408, rowY, 57, 20, StringUtils.translate("schematic_tiling.gui.cannon_debug.button.build_one", i + 1));
-            this.addButton(buildBtn, (btn, mouse) -> this.generateSinglePreset(spec));
+            this.addButton(buildBtn, (IButtonActionListener) (btn, mouse) -> this.generateSinglePreset(spec));
         }
 
         // --- Checkboxes at Bottom ---
@@ -156,7 +157,7 @@ public class GuiReturnCannonDebug extends GuiBase {
         // --- Action Buttons ---
         int btnY = startY + 280;
         ButtonGeneric backBtn = new ButtonGeneric(startX + dialogWidth - 95, btnY, 80, 20, StringUtils.translate("schematic_tiling.gui.cannon_debug.button.back"));
-        this.addButton(backBtn, (btn, mouse) -> {
+        this.addButton(backBtn, (IButtonActionListener) (btn, mouse) -> {
             if (this.parent != null) {
                 GuiBase.openGui(this.parent);
             } else {
@@ -385,8 +386,8 @@ public class GuiReturnCannonDebug extends GuiBase {
     }
 
     @Override
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY) {
-        super.drawScreenBackground(ctx, mouseX, mouseY);
+    protected void drawScreenBackground(GuiContext ctx) {
+        super.drawScreenBackground(ctx);
         RenderUtils.drawRect(ctx, 0, 0, this.getScreenWidth(), this.getScreenHeight(), 0x80000000);
 
         int dialogWidth = 490;
@@ -398,7 +399,7 @@ public class GuiReturnCannonDebug extends GuiBase {
     }
 
     @Override
-    protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks) {
+    protected void drawContents(GuiContext ctx) {
         int dialogWidth = 490;
         int startX = (this.getScreenWidth() - dialogWidth) / 2;
         int startY = (this.getScreenHeight() - 315) / 2;

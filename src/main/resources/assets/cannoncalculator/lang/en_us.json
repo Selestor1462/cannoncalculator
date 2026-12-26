@@ -1,4 +1,9 @@
 {
+  "cannoncalculator.gui.settings": "Settings",
+  "cannoncalculator.gui.easyplace_keybinds": "Easy Place Keybinds",
+  "key.category.cannoncalculator.easy_place": "Cannon Calculator",
+  "key.cannoncalculator.toggle_easy_place": "Toggle Easy Place",
+  "key.cannoncalculator.easy_place": "Easy Place (defaults to Use)",
   "schematic_tiling.gui.button.return_cannon": "Return Cannon",
   "cannoncalculator.gui.button.return_cannon": "Return Cannon",
   "schematic_tiling.gui.button.hover.return_cannon": "Open the Return Cannon generator to solve TNT, simulate flight, and assemble schematic",
