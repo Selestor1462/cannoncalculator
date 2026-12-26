@@ -55,9 +55,7 @@ public final class PigCannonScreen extends Screen {
     private Button setAnchorBtn;
     private Button calculateBtn;
     private Button checkEncodingBtn;
-    private Button easyPlaceBtn;
-    private Button railsToggleBtn;
-    private Button glowToggleBtn;
+    private Button settingsBtn;
     private Button clearHighlightBtn;
     private Button doneBtn;
 
@@ -206,36 +204,10 @@ public final class PigCannonScreen extends Screen {
             .build();
         this.addRenderableWidget(this.checkEncodingBtn);
 
-        boolean easyEnabled = (this.easyPlaceManager != null && this.easyPlaceManager.isEnabled());
-        this.easyPlaceBtn = Button.builder(
-            Component.translatable(easyEnabled ? "cannoncalculator.gui.easyplace_btn_on" : "cannoncalculator.gui.easyplace_btn_off"),
-            btn -> this.onToggleEasyPlace()
-        ).bounds(0, 0, 58, 16).build();
-        this.easyPlaceBtn.setTooltip(Tooltip.create(
-            Component.translatable(easyEnabled ? "cannoncalculator.gui.easyplace_active" : "cannoncalculator.gui.easyplace_inactive")
-        ));
-        this.addRenderableWidget(this.easyPlaceBtn);
-
-        boolean seqRails = (this.highlightManager != null && this.highlightManager.isSequentialRails());
-        this.railsToggleBtn = Button.builder(
-            Component.translatable(seqRails ? "cannoncalculator.gui.rails_step" : "cannoncalculator.gui.rails_all"),
-            btn -> this.onToggleSequentialRails()
-        ).bounds(0, 0, 42, 16).build();
-        this.railsToggleBtn.setTooltip(Tooltip.create(
-            Component.translatable(seqRails ? "cannoncalculator.gui.rails_step_tooltip" : "cannoncalculator.gui.rails_all_tooltip")
-        ));
-        this.addRenderableWidget(this.railsToggleBtn);
-
-        boolean glowOn = state.highlightsVisible();
-        if (this.highlightManager != null) {
-            this.highlightManager.setVisible(glowOn);
-        }
-        this.glowToggleBtn = Button.builder(
-            Component.translatable(glowOn ? "cannoncalculator.gui.glow_on" : "cannoncalculator.gui.glow_off"),
-            btn -> this.onToggleGlow()
-        ).bounds(0, 0, 38, 16).build();
-        this.glowToggleBtn.setTooltip(Tooltip.create(Component.translatable("cannoncalculator.gui.glow_tooltip")));
-        this.addRenderableWidget(this.glowToggleBtn);
+        this.highlightManager.setVisible(state.highlightsVisible());
+        this.settingsBtn = Button.builder(Component.translatable("cannoncalculator.gui.settings"), btn -> this.openSettings())
+            .bounds(0, 0, 64, 16).build();
+        this.addRenderableWidget(this.settingsBtn);
 
         this.clearHighlightBtn = Button.builder(Component.translatable("cannoncalculator.gui.button.clear"), btn -> this.onClearHighlight())
             .bounds(0, 0, 36, 16)
@@ -249,13 +221,10 @@ public final class PigCannonScreen extends Screen {
 
         // Position bottom buttons sequentially
         int btnGap = 2;
-        int easyBtnWidth = 58;
-        int totalWidth = 42 + easyBtnWidth + 42 + 38 + 36 + 38 + (5 * btnGap);
+        int totalWidth = 42 + 64 + 36 + 38 + 3 * btnGap;
         int curX = centerX - totalWidth / 2;
         this.checkEncodingBtn.setPosition(curX, bottomY); curX += 42 + btnGap;
-        this.easyPlaceBtn.setPosition(curX, bottomY); curX += easyBtnWidth + btnGap;
-        this.railsToggleBtn.setPosition(curX, bottomY); curX += 42 + btnGap;
-        this.glowToggleBtn.setPosition(curX, bottomY); curX += 38 + btnGap;
+        this.settingsBtn.setPosition(curX, bottomY); curX += 64 + btnGap;
         this.clearHighlightBtn.setPosition(curX, bottomY); curX += 36 + btnGap;
         this.doneBtn.setPosition(curX, bottomY);
         this.onApplyHighlight();
@@ -312,9 +281,7 @@ public final class PigCannonScreen extends Screen {
         if (this.useMyPosBtn != null) { this.useMyPosBtn.active = active; this.useMyPosBtn.visible = active; }
         if (this.setAnchorBtn != null) { this.setAnchorBtn.active = active; this.setAnchorBtn.visible = active; }
         if (this.checkEncodingBtn != null) { this.checkEncodingBtn.active = active; this.checkEncodingBtn.visible = active; }
-        if (this.easyPlaceBtn != null) { this.easyPlaceBtn.active = active; this.easyPlaceBtn.visible = active; }
-        if (this.railsToggleBtn != null) { this.railsToggleBtn.active = active; this.railsToggleBtn.visible = active; }
-        if (this.glowToggleBtn != null) { this.glowToggleBtn.active = active; this.glowToggleBtn.visible = active; }
+        if (this.settingsBtn != null) { this.settingsBtn.active = active; this.settingsBtn.visible = active; }
         if (this.clearHighlightBtn != null) { this.clearHighlightBtn.active = active; this.clearHighlightBtn.visible = active; }
         if (this.doneBtn != null) { this.doneBtn.active = active; this.doneBtn.visible = active; }
     }
@@ -465,52 +432,10 @@ public final class PigCannonScreen extends Screen {
         this.statusMessage = "§eHighlight cleared from world.";
     }
 
-    private void onToggleSequentialRails() {
-        if (this.highlightManager == null) return;
-        boolean enabled = this.highlightManager.toggleSequentialRails();
-        this.railsToggleBtn.setMessage(Component.translatable(enabled ? "cannoncalculator.gui.rails_step" : "cannoncalculator.gui.rails_all"));
-        this.railsToggleBtn.setTooltip(Tooltip.create(
-            Component.translatable(enabled ? "cannoncalculator.gui.rails_step_tooltip" : "cannoncalculator.gui.rails_all_tooltip")
-        ));
-        Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
-        if (sessionContext.isPresent()) {
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey()).withSequentialRails(enabled);
-            this.stateStore.set(sessionContext.get().environmentKey(), state);
-        }
-        this.statusMessage = enabled
-            ? "§aRails: Step mode (only shows rails after support is placed)."
-            : "§eRails: All mode (shows all rails immediately).";
-    }
-
-    private void onToggleGlow() {
-        if (this.highlightManager == null) return;
-        boolean newVis = !this.highlightManager.isVisible();
-        this.highlightManager.setVisible(newVis);
-        if (this.glowToggleBtn != null) {
-            this.glowToggleBtn.setMessage(Component.translatable(newVis ? "cannoncalculator.gui.glow_on" : "cannoncalculator.gui.glow_off"));
-        }
-
-        Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
-        if (sessionContext.isPresent()) {
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey()).withHighlightsVisible(newVis);
-            this.stateStore.set(sessionContext.get().environmentKey(), state);
-        }
-        this.statusMessage = newVis ? "§aWorld hologram glowing enabled." : "§eWorld hologram glowing hidden.";
-    }
-
-    private void onToggleEasyPlace() {
-        if (this.easyPlaceManager == null) return;
-        boolean enabled = this.easyPlaceManager.toggle();
-        this.easyPlaceBtn.setMessage(Component.translatable(enabled ? "cannoncalculator.gui.easyplace_btn_on" : "cannoncalculator.gui.easyplace_btn_off"));
-        this.easyPlaceBtn.setTooltip(Tooltip.create(
-            Component.translatable(enabled ? "cannoncalculator.gui.easyplace_active" : "cannoncalculator.gui.easyplace_inactive")
-        ));
-        Optional<ClientSessionContext> sessionContext = ClientSessionContext.resolve(this.minecraft);
-        if (sessionContext.isPresent()) {
-            SessionState state = this.stateStore.get(sessionContext.get().environmentKey()).withEasyPlace(enabled);
-            this.stateStore.set(sessionContext.get().environmentKey(), state);
-        }
-        this.statusMessage = enabled ? "§a✔ EasyPlace enabled." : "§cEasyPlace disabled.";
+    private void openSettings() {
+        cachedDestX = this.destXBox.getValue();
+        cachedDestZ = this.destZBox.getValue();
+        this.minecraft.setScreen(new CannonSettingsScreen(this, this.stateStore, this.highlightManager, this.easyPlaceManager));
     }
 
     private void onCheckEncoding() {

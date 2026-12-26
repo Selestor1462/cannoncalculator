@@ -5,12 +5,23 @@ import dev.selestor1462.cannonencoder.client.WorldHighlightRenderer;
 import dev.selestor1462.cannonencoder.template.HighlightType;
 import dev.selestor1462.cannonencoder.template.HighlightedBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class EasyPlaceManagerTest {
+    @Test
+    void observerPlacementLooksInThePlannedDirectionOnAllSixFaces() {
+        for (Direction facing : Direction.values()) {
+            var rotation = EasyPlaceManager.observerPlacementRotation(facing, 37.0F);
+            Vec3 view = Vec3.directionFromRotation(rotation);
+            double alignment = view.x * facing.getStepX() + view.y * facing.getStepY() + view.z * facing.getStepZ();
+            assertEquals(1.0, alignment, 1.0e-6, facing.getName());
+        }
+    }
+
     @Test
     void rayTargetsClosestGhostAlongSightline() {
         Vec3 eye = new Vec3(-2, 0.5, 0.5);

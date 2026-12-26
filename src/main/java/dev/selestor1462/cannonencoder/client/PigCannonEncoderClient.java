@@ -76,7 +76,7 @@ public final class PigCannonEncoderClient implements ClientModInitializer {
 
         // Register event callbacks
         this.pickerManager.register();
-        this.easyPlaceManager.register();
+        this.easyPlaceManager.register(this.stateStore);
 
         // Register unified client command (/cannon)
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {

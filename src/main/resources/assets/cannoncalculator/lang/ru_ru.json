@@ -1,4 +1,9 @@
 {
+  "cannoncalculator.gui.settings": "Настройки",
+  "cannoncalculator.gui.easyplace_keybinds": "Клавиши Easy Place",
+  "key.category.cannoncalculator.easy_place": "Калькулятор пушки",
+  "key.cannoncalculator.toggle_easy_place": "Переключить Easy Place",
+  "key.cannoncalculator.easy_place": "Размещение Easy Place (по умолчанию — Использовать)",
   "schematic_tiling.gui.button.return_cannon": "Возвратная пушка",
   "cannoncalculator.gui.button.return_cannon": "Возвратная пушка",
   "schematic_tiling.gui.button.hover.return_cannon": "Открыть генератор возвратной пушки: расчёт ТНТ, симуляция полёта и сборка схемы",
