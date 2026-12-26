@@ -198,7 +198,8 @@ public record SessionState(
     public SessionState addTarget(TargetRecord record) {
         if (record == null) return this;
         List<TargetRecord> list = new ArrayList<>(this.targetHistory != null ? this.targetHistory : List.of());
-        list.removeIf(r -> r.destX() == record.destX() && r.destZ() == record.destZ() && r.mode() == record.mode());
+        list.removeIf(r -> r.mode() == record.mode() && r.destX() == record.destX() && r.destZ() == record.destZ()
+            && (record.mode() != CannonMode.FTL_PEARL_CANNON || (r.row() == record.row() && r.col() == record.col())));
         list.add(0, record);
         if (list.size() > 20) {
             list = list.subList(0, 20);
