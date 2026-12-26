@@ -204,8 +204,9 @@ public final class ClientStateStore {
             for (TargetRecordJson tr : json.targetHistory) {
                 if (tr != null) {
                     history.add(new TargetRecord(
-                        (int) tr.destX, (int) tr.destZ, tr.mode != null ? tr.mode : CannonMode.PIG_CANNON,
-                        tr.row, tr.col, tr.distance, tr.timestamp, tr.label != null ? tr.label : ""
+                        tr.destX, tr.destZ, tr.mode != null ? tr.mode : CannonMode.PIG_CANNON,
+                        tr.row, tr.col, tr.distance, tr.timestamp, tr.label != null ? tr.label : "",
+                        tr.ftlSolution != null ? fromFtlJson(tr.ftlSolution) : null
                     ));
                 }
             }
@@ -290,6 +291,7 @@ public final class ClientStateStore {
                 trJson.distance = tr.distance();
                 trJson.timestamp = tr.timestamp();
                 trJson.label = tr.label();
+                trJson.ftlSolution = tr.ftlSolution() != null ? toFtlJson(tr.ftlSolution()) : null;
                 json.targetHistory.add(trJson);
             }
         }
@@ -397,14 +399,15 @@ public final class ClientStateStore {
     }
 
     private static final class TargetRecordJson {
-        private long destX;
-        private long destZ;
+        private double destX;
+        private double destZ;
         private CannonMode mode;
         private int row;
         private int col;
         private double distance;
         private long timestamp;
         private String label;
+        private FtlCalculationJson ftlSolution;
     }
 
     private static final class AnchorJson {
