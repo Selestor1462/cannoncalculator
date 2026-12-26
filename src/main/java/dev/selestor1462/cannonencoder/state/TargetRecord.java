@@ -1,16 +1,19 @@
 package dev.selestor1462.cannonencoder.state;
 
+import dev.selestor1462.cannonencoder.calc.ftl.FtlCalculationResult;
+
 public record TargetRecord(
-    long destX,
-    long destZ,
+    double destX,
+    double destZ,
     CannonMode mode,
     int row,
     int col,
     double distance,
     long timestamp,
-    String label
+    String label,
+    FtlCalculationResult ftlSolution
 ) {
-    public TargetRecord(long destX, long destZ, CannonMode mode, int row, int col, double distance, long timestamp) {
+    public TargetRecord(double destX, double destZ, CannonMode mode, int row, int col, double distance, long timestamp) {
         this(destX, destZ, mode, row, col, distance, timestamp, "");
     }
 
@@ -18,8 +21,30 @@ public record TargetRecord(
         return new TargetRecord(destX, destZ, CannonMode.PIG_CANNON, row, col, distance, System.currentTimeMillis(), "");
     }
 
+    public TargetRecord(double destX, double destZ, CannonMode mode, int row, int col, double distance, long timestamp, String label) {
+        this(destX, destZ, mode, row, col, distance, timestamp, label, null);
+    }
+
     public TargetRecord withLabel(String newLabel) {
-        return new TargetRecord(destX, destZ, mode, row, col, distance, timestamp, newLabel != null ? newLabel.trim() : "");
+        return new TargetRecord(destX, destZ, mode, row, col, distance, timestamp,
+            newLabel != null ? newLabel.trim() : "", ftlSolution);
+    }
+
+    public TargetRecord withFtlSolution(FtlCalculationResult solution) {
+        return new TargetRecord(destX, destZ, mode, row, col, solution.distance(), timestamp, label, solution);
+    }
+
+    public String destXText() {
+        return coordinateText(destX);
+    }
+
+    public String destZText() {
+        return coordinateText(destZ);
+    }
+
+    private static String coordinateText(double value) {
+        String text = Double.toString(value);
+        return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 
     public String displayLabel() {
@@ -28,10 +53,10 @@ public record TargetRecord(
         }
         return String.format(
             java.util.Locale.ROOT,
-            "[%s] X=%d, Z=%d (%.0fb, L%d C%d)",
+            "[%s] X=%s, Z=%s (%.0fb, L%d C%d)",
             mode == CannonMode.FTL_PEARL_CANNON ? "FTL" : "Pig",
-            destX,
-            destZ,
+            destXText(),
+            destZText(),
             distance,
             row,
             col + 1
