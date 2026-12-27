@@ -665,6 +665,11 @@ public final class EasyPlaceManager {
     }
 
     public static Vec3 applyServuxProtocol(BlockPos targetPos, BlockState state, Vec3 hitVec) {
+        // Let vanilla connect rails and propagate shape changes to their neighbors.
+        if (state.getBlock() instanceof BaseRailBlock) {
+            return hitVec;
+        }
+
         // 1. Try Litematica's built-in V3 protocol (Servux V3)
         for (String className : new String[]{"fi.dy.masa.litematica.util.WorldUtils", "fi.dy.masa.litematica.util.EasyPlaceUtils"}) {
             try {
