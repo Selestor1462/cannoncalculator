@@ -506,7 +506,7 @@
   "cannoncalculator.gui.easyplace_btn": "⚡ EasyPlace",
   "cannoncalculator.gui.easyplace_btn_on": "§a⚡ EasyPlace",
   "cannoncalculator.gui.easyplace_btn_off": "§7⚡ EasyPlace",
-  "cannoncalculator.gui.rails_step_tooltip": "Step: Rails appear after their supports. Observers above note blocks appear after the note block is placed.",
+  "cannoncalculator.gui.rails_step_tooltip": "Step: Rails and redstone dust appear after their supports. Observers above note blocks appear after the note block is placed.",
   "cannoncalculator.gui.rails_all_tooltip": "Rails: All (render all ghost rails immediately)",
   "cannoncalculator.gui.glow_tooltip": "Hologram glowing toggle",
   "cannoncalculator.gui.slot_inspected": "§6Slot: §fL%d C%d%s",
