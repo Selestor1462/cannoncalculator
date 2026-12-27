@@ -506,7 +506,7 @@
   "cannoncalculator.gui.easyplace_btn": "⚡ EasyPlace",
   "cannoncalculator.gui.easyplace_btn_on": "§a⚡ EasyPlace",
   "cannoncalculator.gui.easyplace_btn_off": "§7⚡ EasyPlace",
-  "cannoncalculator.gui.rails_step_tooltip": "Шаг: рельсы появляются после установки опоры, а наблюдатели над нотными блоками — после установки нотного блока.",
+  "cannoncalculator.gui.rails_step_tooltip": "Шаг: рельсы и красная пыль появляются после установки опоры, а наблюдатели над нотными блоками — после установки нотного блока.",
   "cannoncalculator.gui.rails_all_tooltip": "Рельсы: Все (показывать все фантомные рельсы сразу)",
   "cannoncalculator.gui.glow_tooltip": "Переключение свечения голограмм",
   "cannoncalculator.gui.slot_inspected": "§6Слот: §fL%d C%d%s",
