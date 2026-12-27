@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0] - 2026-12-27
+
+### Features
+
+- new feature: added Minecraft 26.4.x support for 26.4 and 26.4.1
+- new feature: added a Cannon Settings screen with EasyPlace controls, configurable placement and toggle keys, and Step mode
+
+### Bugfixes
+
+- bugfix: FTL target history saves and restores the selected trajectory for each slot
+- bugfix: EasyPlace places observers in the planned direction, including when placing against note blocks
+- bugfix: EasyPlace lets Minecraft connect rails and update neighboring rail shapes normally
+- bugfix: Step mode hides redstone dust previews until the glass or observer beneath them is in place
+
 ## [1.3.0] - 2026-12-10
 
 ### Features
