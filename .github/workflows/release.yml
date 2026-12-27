@@ -6,11 +6,11 @@ on:
       tag_name:
         description: 'Release Tag'
         required: true
-        default: 'v1.3.0'
+        default: 'v1.4.0'
       release_name:
         description: 'Release Name'
         required: true
-        default: 'Cannon Calculator 1.3.0'
+        default: 'Cannon Calculator 1.4.0'
       prerelease:
         description: 'Mark as pre-release'
         required: false
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: ['26.3', '26.2', '1.21.11', '1.21.10', '1.21']
+        branch: ['26.4', '26.3', '26.2', '1.21.11', '1.21.10', '1.21']
     steps:
       - name: Checkout branch ${{ matrix.branch }}
         uses: actions/checkout@v4
