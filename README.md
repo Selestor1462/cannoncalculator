@@ -1,7 +1,7 @@
 # Cannon Calculator
 
 <p align="left">
-  <img height="20" src="https://img.shields.io/badge/Minecraft-26.3%20%7C%2026.2%20%7C%201.21.x-3C8527?logo=minecraft&logoColor=white" alt="Minecraft" />
+  <img height="20" src="https://img.shields.io/badge/Minecraft-26.4.x%20%7C%2026.3%20%7C%2026.2%20%7C%201.21.x-3C8527?logo=minecraft&logoColor=white" alt="Minecraft" />
   <img height="20" src="https://img.shields.io/badge/Modloader-Fabric-dbb884?logo=fabric&logoColor=white" alt="Fabric" />
   <img height="20" src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" />
 </p>
@@ -72,11 +72,12 @@ Dedicated branches are maintained and kept synchronized for each supported Minec
 
 | Branch | Minecraft Version | Requirements | Features |
 | :---: | :---: | :--- | :--- |
+| `26.4` | **26.4.1**, 26.4 | Fabric Loader 0.20.1+, Fabric API for your Minecraft version, Litematica 0.30.2, MaLiLib 0.31.1, Java 25 | Pig Cannon, FTL Cannon, Return Cannon Generator, EasyPlace |
 | `26.3` | **26.3** | Fabric Loader 0.20.1+, Fabric API 0.166.2+, Litematica, MaLiLib, Java 25 | Pig Cannon, FTL Cannon, Return Cannon Generator, EasyPlace |
 | `26.2` | **26.2** | Fabric Loader 0.20.1+, Fabric API 0.161.0+, Litematica, MaLiLib, Java 25 | Pig Cannon, FTL Cannon, Return Cannon Generator, EasyPlace |
 | `1.21.11` | **1.21.11** | Fabric Loader 0.19.5+, Fabric API 0.141.6+, Litematica, MaLiLib, Java 25 / 21 | Pig Cannon, FTL Cannon, Return Cannon Generator, EasyPlace |
 | `1.21.10` | **1.21.10** | Fabric Loader 0.19.5+, Fabric API 0.138.4+, Litematica, MaLiLib, Java 25 / 21 | Pig Cannon, FTL Cannon, Return Cannon Generator, EasyPlace |
-| `1.21` | **1.21** | Fabric Loader 0.16.0+, Fabric API 0.100.0+, Java 21 | Pig Cannon, EasyPlace |
+| `1.21` | **1.21**, 1.21.1 | Fabric Loader 0.16.0+, Fabric API 0.100.0+, Java 21 | Pig Cannon, EasyPlace |
 
 ---
 
@@ -86,8 +87,8 @@ Dedicated branches are maintained and kept synchronized for each supported Minec
 git clone https://github.com/Selestor1462/cannoncalculator.git
 cd cannoncalculator
 
-# Switch to desired branch (e.g., 26.3, 26.2, 1.21.11, 1.21.10, 1.21)
-git checkout 26.3
+# Switch to the desired Minecraft branch
+git checkout 26.4
 
 # Build with Gradle (requires JDK 21+ or JDK 25 depending on branch)
 ./gradlew build

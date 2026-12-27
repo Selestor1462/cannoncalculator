@@ -4,6 +4,7 @@
 
 ### Features
 
+- new feature: added Minecraft 26.4.x support for 26.4 and 26.4.1
 - new feature: added a Cannon Settings screen with EasyPlace controls, configurable placement and toggle keys, and Step mode
 
 ### Bugfixes
