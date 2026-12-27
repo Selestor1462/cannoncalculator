@@ -234,7 +234,7 @@ public final class WorldHighlightRenderer {
     }
 
     public static boolean isWaitingForStepSupport(Level level, HighlightedBlock hb, List<HighlightedBlock> allBlocks) {
-        if (hb.type() == HighlightType.RAIL) {
+        if (hb.type() == HighlightType.RAIL || hb.type() == HighlightType.REDSTONE_DUST) {
             BlockPos below = hb.pos().below();
             BlockState support = level.getBlockState(below);
             if (support.isAir() || support.canBeReplaced()) return true;

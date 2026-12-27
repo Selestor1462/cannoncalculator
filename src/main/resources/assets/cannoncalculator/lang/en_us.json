@@ -489,7 +489,7 @@
   "cannoncalculator.gui.easyplace_btn": "⚡ EasyPlace",
   "cannoncalculator.gui.easyplace_btn_on": "§a⚡ EasyPlace",
   "cannoncalculator.gui.easyplace_btn_off": "§7⚡ EasyPlace",
-  "cannoncalculator.gui.rails_step_tooltip": "Rails: Step (only render ghost rails after placing supporting block)",
+  "cannoncalculator.gui.rails_step_tooltip": "Step: Rails and redstone dust appear after their supports.",
   "cannoncalculator.gui.rails_all_tooltip": "Rails: All (render all ghost rails immediately)",
   "cannoncalculator.gui.glow_tooltip": "Hologram glowing toggle",
   "cannoncalculator.gui.slot_inspected": "§6Slot: §fL%d C%d%s",
